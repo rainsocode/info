@@ -1,0 +1,308 @@
+<html>
+<head>
+   <title>SBC6800 Emulator</title>
+   <link rel="icon" href="6800_16.png">
+</head>
+<body>
+<h1>SBC6800 Emulator</h1>
+SBC6800 EmulatorはSBC6800の機能をWindowsの上にソフトウェアで実装したものです。
+SBC6800は最初期のマイクロプロセッサMC6800を中心に構成されたシングルボードコンピュータです。
+SBC6800の詳細な説明はモトローラ6800伝説(ISBN978-4-89977-472-3-C3055)をお読みください。<br>
+
+<h3>1. ターミナルとの接続</h4>
+SBC6800は一般的なPCと異なり、自前のディスプレイやキーボードがありません。
+別途に端末/ターミナルというものを用意して、接続しないと操作することができません。<br>
+そのためには以下の準備が必要です。
+<ol>
+<li>相互に接続された2つのCOMポートを用意してください。</li>
+<li>一方のCOMポートにSBC6800 Emlatorを接続します、</li>
+<li>もう一方のCOMポートにターミナルソフト(TeraTermなど)で接続します。</li>
+</ol>
+これらの作業をどのように行うか、説明していきます。<br>
+
+<h4>1.1 相互に接続された2つのCOMポートを用意する</h3>
+以下に相互に接続された2つのCOMポートを用意する方法をいくつか記述します。<br>
+記述の順序は、理解がし易いと思われる順に書いたつもりで、先に書いたものを推奨する意図ではありません。<br>
+
+<ol type="a">
+<li>
+おおげさだけど直観的にわかりやすい方法は、
+PCを2台用意して、相互にシリアルケーブルでつなぎます。
+最近のPCはシリアルポートがないので、USB-シリアル変換ケーブルを使います。<br>
+<pre style="font-size: 120%;">
+   __________________                                                                  __________________
+   |----------------|                                                                  |----------------|
+   ||              ||                                                                  ||              ||
+   ||       ///    ||                                                                  ||       ///    ||
+   ||              ||                                                                  ||              ||
+   |----------------|        _________                              _________          |----------------|
+  /-----------------/       /        /|   シリアルクロスケーブル   /        /|        /-----------------/
+ /                 /-------/________/ ----------------------------/________/ ------- /                 /
+/_________________/        |________|/                            |________|/       /_________________/
+
+    　 PCその1       USB-シリアル変換ケーブル            USB-シリアル変換ケーブル         PCその2
+
+</pre>
+PCその1にSBC6800 Emulatorをインストールします。
+インストールといっても実際はファイル(ディレクトリ)を置くだけで、
+インストーラの実行などは特段必要ないです。
+PCその2にTeraTermなどをインストールします。<br>
+</li><br>
+
+<li>
+PCを2台も用意したくない場合(普通そうだと思う)には、最近のPCはたいがい複数のUSBポートを備えているので、
+2つのUSBポートの間を、<br>
+<pre style="font-size: 120%;">
+   __________________                USB-シリアル変換ケーブル                                             
+   |----------------|                   _________                                                 
+   ||              || USBポートその1   /        /|                                                
+   ||       ///    ||-----------------/________/ ---------------+                                 
+   ||              ||                 |________|/              /                                  
+   |----------------|                   _________             / シリアルクロスケーブル
+  /-----------------/ USBポートその2   /        /|           /                                    
+ /                 /------------------/________/ -----------+
+/_________________/                   |________|/  
+                          
+        PC                           USB-シリアル変換ケーブル                    
+
+</pre>
+のようにつなぎます。
+USBポートその1側のcomポートにSBC6800 Emulatorを、USBポートその2側のcomポートにTeraTermなどを、つながるように設定します。
+</li><br>
+
+<li>
+例えばcom0comというソフトウェア(ドライバ)をインストールすると、
+1台のPCの中に、2つの相互に接続された(仮想的な)COMポートを用意できます。<br>
+署名付きのインストーラcom0com-3.0.0.0-i386-and-x64-signed.zipをダウンロードしてきて使えば
+インストールできますが、
+署名が古いとか正しくないとかWindows10や11から文句を言われる場合があります。<br>
+インストーラの実行後にデバイスの管理(マネージャ)を開いて、
+リストに表示されているcom0comを右ボタンクリックしてメニューからドライバの更新をすると
+使えるようになります。<br>
+ドライバの更新方法は自動で探すを選びます。ネットで更新を検索するのに時間がかかりますが、がまんして待ちます。<br>
+</li><br>
+
+<li>
+Bluetoothが使えるPCが2台あるときには、以下の方法があることが判明しました。<br>
+<ol>
+<li>PCその1で、設定→Bluetoothとデバイス→その他のBluetoothの設定 を選択します。Bluetooth設定のウィンドウが開きます。</li>
+<li>COMポートのタブを選択→追加ボタンをクリック。COMポートの追加のウィンドウが開きます。</li>
+<li>着信(デバイスが接続を開始する)を選んでOKボタンをクリックします。新しいCOMポートができあがります。</li>
+<li>新しいCOMポートに例えばTeratermを接続しておきます。そうしないと以下のPCその2での手順がうまくいかないみたい。</li>
+<li>PCその2で、設定→Bluetoothとデバイス→その他のBluetoothの設定 を選択します。Bluetooth設定のウィンドウが開きます。</li>
+<li>COMポートのタブを選択→追加ボタンをクリック。COMポートの追加のウィンドウが開きます。</li>
+<li>発信(PCが接続を開始する)を選んで、参照ボタンをクリックします。Bluetoothデバイスの選択のウィンドウが開きます。</li>
+<li>PCその1を選んでOKボタンを選択します。COMポートができます。</li>
+</ol>
+これでPCその1のCOMポートとPCその2のCOMポートのあいだで通信することができます。<br>
+</li><br>
+</ol>
+
+<h4>1.2 一方のCOMポートにSBC6800 Emlatorを接続する</h4>
+エミュレータ本体のインストーラとかは用意してないです。 
+sbc6800_emulator.exeを開く、またはダブルクリックで起動するはずです。 
+作者が経済的に困窮しており証明書買うお金がないのでWindowsから警告がでます。ごめんなさい。<br>
+起動したら、ウィンドウ左上のSBC6800のアイコンをクリックしてメニューからPORTを選んで、
+COMポートを選択してください。<br>
+どの番号のCOMポートを選ばないといけないかは、上記 1.1 のうち、どの方法を選択したかによって異なりますが、
+ウィンドウズのアイコンを右ボタンクリックして、メニューからデバイスマネージャを起動して、
+ポート(COMとLPT)、あるいは、com0com - serial port emulators の項目を見ると確認することができます。
+
+<h4>1.3 もう一方のCOMポートにターミナルソフト(TeraTermなど)で接続する</h4>
+
+9600bps、8bit、noparity、stopbit1です。<br>
+本物のSBC6800はこれはMC6800のプログラムで設定を変えられるのですが、
+SBC6800 Emulatorでは固定してしまっています。<br>
+手作業で1文字づつタイプ入力するのでなく、コピペでデータをざーっと流し込む場合には、 
+コマンドや動かしているプログラム(BASICとか)によっては入出力が追い付かない場合があります。
+このような場合はTeraTermのSetupメニューのSerial Portでダイアログを開き、
+Transmt delayを例えば15msec/char、50msec/lineくらいに設定してみてください。
+RLoginでは表示メニューのオプション設定でダイアログを開き、
+サーバーのホスト設定のシリアルの設定で文字の送信遅延と改行の送信遅延で設定することができます。<br>
+
+<h3>2. ROM</h3>
+
+ウィンドウ左上のSBC6800のアイコンをクリックしてメニューからROMを選ぶと
+インストールするROMのHEX形式のファイルを選択できます。
+<ol type="a">
+<li>
+SBC6800データパックのなかにモニタプログラムのMIKBUG.HEXとPROM680.HEXがあります。<br>
+SBC6800データパックは
+<a href="https://www.rutles.net/download/472/index.html">
+https://www.rutles.net/download/472/index.html</a>
+からダウンロードできます。<br>
+SBC6800データパックには、そのほかにもいろいろなプログラムのROMファイルが含まれています。
+</li><br>
+<li>
+sbc6800_emulator.exeの置き場所と同じフォルダに以下のファイルがあります。<br>
+PROM680_VTL.HEX ... 680B MonitorとVTLを1つにまとめた<br>
+MIKBUG7F.HEX ... 拡張32kB用MikBUG - ワークエリアが7F00-にある<br>
+</li><br>
+</ol>
+
+<h3>3. プログラム</h3>
+
+SBC6800で動く(はずの)いくつかのプログラムを紹介します。
+このエミュレータでしか動かしたことがないです。
+実機でちゃんと動くかどうかは検証していません。
+
+<h4>3.1 motorola 6800 assembler</h4>
+これはSBC6800で動くプログラムではなく、Windowsなどで動くツールなのですが、
+たいへんに便利なので紹介します。<br>
+<a href="https://github.com/JimInCA/motorola-6800-assembler">
+https://github.com/JimInCA/motorola-6800-assembler</a><br>
+このツールはC言語のソースファイルとして提供されているので、C言語のコンパイラでコンパイルしないといけないです。
+以下はWindowsで動くメジャーなC言語のコンパイラのページです。
+<a href="https://www.mingw-w64.org/">
+https://www.mingw-w64.org/</a><br>
+これ以上の詳細はこのドキュメントの範囲を超えます。ご了承ください。
+
+<h4>3.2 Robert Uiterwyk's 4k BASIC</h4>
+もとはSWTPC6800という昔のコンピュータで動作していた実数型BASICです。<br>
+SWTPC6800はモニタプログラムとしてMikBUG(あるいはその上位互換)を使っており、
+SBC6800でもMikBUGが動作するので、このBASICが動きます。<br>
+ただ、SBC6800のMikBUGはワークエリアがオリジナルのA000から1F00に変更されており、
+その手当がいろいろと必要になりました。<br>
+詳細はこちらを参照してください。<a href="readme_ru4k.html">readme_ru4k.html</a><br>
+
+<h4>3.3 STARTREK</h4>
+誰もが知っているSTARTREKです。プログラムと遊び方は
+<a href="https://www.waveguide.se/?article=some-6800-programs">
+https://www.waveguide.se/?article=some-6800-programs</a>
+のStar Trek 1.2の項に掲出されています。上記URLからアセンブラのソースをダウンロードできます。<br>
+SBC6800で動かすためには以下の変更が必要です。
+<ol type="a">
+<li>
+入出力ルーチンをMikBUGを使うように設定
+<pre style="font-size: 120%;">
+ :
+OUTCH EQU $E1D
+INCH EQU $E1AC
+CONTRL EQU $E0D0
+ :
+</pre>
+</li>
+<li>
+変数の配置を修正<br>
+<pre style="font-size: 120%;">
+:
+:
+*
+* STORAGE AREAS
+*
+ ORG $0        <--- changed from ORG $20
+STPSFL RMB 1
+BASEX RMB 1
+BASEY RMB 1
+BASESX RMB 1
+:
+:
+SHUTLY RMB 1
+QUDMAP RMB 64
+COMMAP RMB 64 MUST FOLLOW QUDMAP IMMEDIATELY
+SECMAP RMB 16 PACKED SECTOR (64*2 BITS) 00=., 01=*, 10=K, 11=B
+STUF RMB 4 SEED FOR RANDOM FUNCTION
+*
+* PROGRAM ENTRY
+*
+ ORG $0100     <--- changed from ORG $200
+ JMP STRTRK
+:
+:
+</pre>
+</li>
+</ol>
+変更したあと、3.1で紹介したアセンブラなどでアセンブルしてください。<br>
+モトローラS形式のファイルが出力されるので、TeretermとかRLoginを使ってSBC6800に転送してください。<br>
+スタートアドレスは$0100です。<br>
+
+<h4>3.4 Othello</h4>
+これも
+<a href="https://www.waveguide.se/?article=some-6800-programs">
+https://www.waveguide.se/?article=some-6800-programs</a>
+に掲出されています。<br>
+ソースプログラムが掲出されていますので、それの入出力のエントリを直して、
+アセンブルし直してその部分を抜き出しました。
+それと1F48にプログラムの開始アドレス$0100を追加したのが以下です。
+最初に上記ページのOthelloの項にある
+<a href="https://www.waveguide.se/?article=20&file=othello.s19">S19</a>
+をMikBUGのLコマンドで読み込ませてください。<br>
+読み込みが終わったら、再度Lコマンドを発行して、以下を読み込ませてください。
+<pre style="font-size: 120%;">
+S11301705CBD04F1BDE1AC811B26037E0367397DC0
+
+S1130210098ABD04F196228B31BDE1D196238B412D
+S1130220BDE1D1CE0997BD04F1CE003BBD04DACEC9
+S113040004F1CE003C86304C972EBDE1D1C608865F
+S113041020BDE1D1A600BDE1D1085A26F28D069691
+S11304E024FBCB0A4A27028D01178B307EE1D18D84
+S1130510008D004F7EE1D12F5E5E5E47524545540B
+
+S113037006BD05077E0146CE0974BD04F17EE0E3A7
+
+S1051F48010092
+S9
+</pre>
+読み込みが完了したら、Gコマンドをタイプすればゲームが始まります。<br>
+
+<h3>4. タイトル画像など</h3>
+
+<ol type="a">
+<li>
+SBC6800 Emulatorは、起動時にファイルsettings.txtを読んで、ImageFileで指定されているファイルを探して、
+見つかったらそれをタイトル画像に表示します。<br>
+かっこいい画像を用意してください。<br>
+</li><br>
+<li>
+SBC6800 Emulatorは、VisualStudio2019Communityでつくりました。<br>
+Windows10家用品(繁体中文)とcom0comで動かしています。<br>
+</li><br>
+<li>
+実行速度の調整はしていないので、ホストPCの性能に応じて全力で動きます。<br>
+</li><br>
+<li>
+MC6800のundocumented opcodeは、
+https://archive.org/details/byte-magazine-1978-01/page/n85/mode/2up<br>
+https://electrelic.com/electrelic/node/1249<br>
+をもとにして、以下を実装してみました。
+<ul>
+<li>14H ... NBA</li>
+<li>18H ... DAA</li>
+<li>87H ... STAA immediate</li>
+<li>8FH ... STS immediate</li>
+<li>C7H ... STAB immediate</li>
+<li>CFH ... STX immediate</li>
+<li>ECH ... CPX d,X</li>
+</ul>
+ちゃんと動くかな。なおHCFは実装してないです。<br>
+</li><br>
+<li>
+SBC6800 Emulatorといいながら、RAMは0000Hから7FFFHの32kBを実装してます。オリジナルのSBC6800はRAMは0000Hから1FFFの8kBです。<br>
+</li><br>
+</ol>
+
+<h3>5．トレース機能</h3>
+
+実験的にトレース機能を実装しています。しかしよく考えたらSBC6800 Emulatorそれ自体が実験的な実装なのでした。
+
+<ol type="a">
+<li>
+setting.txtの中のShowTrace 0をShowTrace 1に書き換えてSBC6800 Emulatorを再起動すると、
+Traceメニューが表示されるようになりトレース機能が使えるようになります。<br>
+setting.txtの改行コードはcr+lfでないと
+SBC6800 Emulatorは正しく読むことができないです。<br>
+</li><br>
+<li>
+Traceメニューを選ぶとダイアログが表示されます。
+StartのボタンをクリックしてからTrace startで指定した秒数が経過すると、
+ベルがなってtrace.txtに指定した数の命令のトレース情報が出力されます。
+さらにDurationで指定した秒数が経過すると、
+再びベルがなって出力が終了します。
+</li><br>
+</ol>
+
+これらのソフトウェアの取り扱いに起因するいかなる結果についても、私は責任を負わないことにご注意ください。<br>
+2025年12月　ゆみはや<br>
+
+</body>
+</html>
