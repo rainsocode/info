@@ -1,7 +1,36 @@
-<html>
+<!DOCTYPE html>
+<html lang="ja">
 <head>
-   <title>Robert Uiterwyk's 4k BASIC on SBC6800</title>
-   <link rel="icon" href="6800_16.png">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RainSoCode</title>
+  <link rel="icon" href="./6800_16.png" type="image/png">
+  <style>
+    /* PC（デフォルト）のサイズ */
+    body {
+      font-size: 16px;
+      line-height: 1.7;
+    }
+    h1 {
+      font-size: 32px;
+    }
+    h3 {
+      font-size: 20px;
+    }
+
+    /* スマートフォン（幅768px以下）のサイズ */
+    @media (max-width: 768px) {
+      body {
+        font-size: 18px;
+      }
+      h1 {
+        font-size: 26px;
+      }
+      h3 {
+        font-size: 18px;
+      }
+    }
+  </style>
 </head>
 <body>
 <h1>Robert Uiterwyk's 4k BASIC on SBC6800</h1>
@@ -61,7 +90,7 @@ Interface Age誌の1977年5月号にリストが掲載されていますので�
 Google Chromeなどでは、画像をテキストにしてくれる機能があるので、
 これを使えば、昔ほどたいへんではないと思います。<br>
 テキストになったら、各行のアタマにMを付け、オシリにスペースを付けます。<br>
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 M0100 7E 08 0E 7E 08 15 54 4F 1E 99 99 53 54 45 50 1E 
 M0110 88 88 52 55 4E 1E 08 76 4C 49 53 54 1E 08 9D 4E 
 M0120 45 57 1E 08 0E 50 41 54 1E 08 EE 4C 4F 41 1E 09 
@@ -73,7 +102,7 @@ M10F0 05 A8 CE 00 69 BD 02 D4 39 08 37 25 41 69 00
 </pre>
 こうすると、SBC6800でMikBUGを動かしておいて、Teratermでこのファイルを送りこんでやると、
 Mコマンドが実行されて、メモリにデータが書き込まれます。<br>
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 *M 0100
 *0100 00  7E
 *0101 00  08
@@ -115,7 +144,7 @@ Interface Age誌の記事に記載されているプログラムリストその�
 4kBASICは、0100から始まりますが、
 いくつかのメモリを初期化しながら 0100→080E→0876 の順にジャンプします。
 で0876からのプログラムは以下の通りです。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 0876 DE 2E     0876 LDX 002E
 0878 DF 3C          STX 003C
 087A DF 36          STX 0036
@@ -143,7 +172,7 @@ RAMがどこまであるか確認していますが、都度、Xレジスタを0
 つまり、0044に使用可能なRAMの最大アドレス1EFFをあらかじめいれてあげておけば、
 4k BASICはそのことを認識してくれます。<br>
 0044に1EFFを書き込むMコマンドは次の通りです。<br>
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 M0044 1E FF
 </pre>
 FFの後ろにスペースがあることに注意してください。
@@ -153,7 +182,7 @@ FFの後ろにスペースがあることに注意してください。
 A0xxのかわりに1Fxxを使うように設定してあげる
 これは、プログラムのなかであちこちに散らばっています。
 A0で検索して怪しいところ見つけて、その前後を読んでみます。<br>
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 080E 8E A0 45  080E LDS #A045 -> #1F45
 
 0815 8E A0 45  READY   LDS #A045 -> #1F45
@@ -169,7 +198,7 @@ A0で検索して怪しいところ見つけて、その前後を読んでみま
 </pre>
 このことについては、Interface Age誌の1977年7月号にも記載があります。
 以上の変更をMikbugに読ませるためのMコマンドは次の通りです。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 M080F 1F 45
 M0816 1F 45
 M0819 1F 7F
@@ -183,7 +212,7 @@ M0CC3 1F 45
 <li>
 ユーザからのBreakコマンドを検出するために、8004番地をチェックしているのをACIAをチェックするように変更してあげる。<br>
 8004を検索して、その前後の入出力のあたりを読んでみます。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 0272 7E E0 BF          JMP E0BF:OUT2H
 0275 7E E0 C8          JMP E0C8:OUT4HS
 0278 8D 09     OUTCH   BSR 09:BREAK
@@ -206,7 +235,7 @@ SWTPC6800では、8004番地のbit7が1かどうかで判断します。
 SBC6800では、8018番地のbit0が1かどうかで判断しないといけません。
 このエリア(0272-0293)に収まりきらなかったので、
 1130にこの処理を書くことにしました。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 0284 B6 80 04          LDA A 8004          -> BD 11 30  JSR BPATCH ... change to jump to patch.
 0287 2B 09             BMI 09:0290:BREAK1  -> 24 09     BCC 09:0290:BREAK1 .. change to check C-flag
 
@@ -219,7 +248,7 @@ SBC6800では、8018番地のbit0が1かどうかで判断しないといけま�
 このエリア(1130-1134)は使われていないようです。
 
 Mコマンドは以下の通りです。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 M0284 BD 11 30
 M0287 24 09
 M1130 B6 80 18 47 39
@@ -229,7 +258,7 @@ M1130 B6 80 18 47 39
 </li><br>
 <li>
 PRINT文で改行時に余分な文字(というか記号)が出力されるのをとめます。<br>
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 02AC 0D
 02AD 0A
 02AE 15 -> 1E ... avoid extra chars to be printed after crlf
@@ -243,13 +272,13 @@ PRINT文で改行時に余分な文字(というか記号)が出力されるの�
 <li>
 あと、0100から実行するための設定です。
 MikBUGはGコマンドで 1F48 に設定されているアドレスにジャンプします。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 M1F48 01 00
 </pre>
 </li>
 </ol><br>
 以上のMコマンドによるパッチを全部まとめます。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 M0044 1E FF 
 M080F 1F 45 
 M02AF 1E 
@@ -274,7 +303,7 @@ Gコマンドで4kBASICが起動します。<br>
 4k BASICは48文字目以降が空白文字だと改行します。また64文字で改行します。数字の印字の途中で改行しないように工夫されているのですが、
 このままだと、ASCIIARTのプログラムの表示に支障があるので、改行位置が調整できないか調べてみます。<br>
 改行部分のプログラムは以下の通りです。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 0D0F 32 PULA -> A:20
 0D10 37 PSHB B:00
 0D11 D6 LDAB 40 B:00 D:30 -> B:30 N:0 Z:0 V:0 ..... 0040 PRCNT
@@ -290,12 +319,12 @@ Gコマンドで4kBASICが起動します。<br>
 上記リストの記述ぶりがちょっと変わっているのは、
 このリストはSBC6800エミュレータのトレース機能の出力を切り貼りしたものだからです。<br>
 80桁出力にするためのMコマンドは以下の通りです。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 M0D19 50 
 M0D1D 00 
 </pre>
 ASCIIARTのプログラムも4k BASICの文法に合わせて手直ししてあげる必要があります。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 10 FOR Y=-12 TO 12
 20 FOR X=-39 TO 39
 30 C=X*0.0458
@@ -324,7 +353,7 @@ ASCIIARTのプログラムも4k BASICの文法に合わせて手直ししてあ�
 4kBASICの特徴は、9桁の10進演算です。いちばん下の桁は四捨五入ではなくて切り捨てです。
 学生さんでなくて、社会人が作ったBASICなので、お金の計算を意識したのかもしれません。<br>
 以下は4kBASICの実行結果です。改行位置はオリジナルのままです。<br>
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 #100 FOR X=0 TO 1 STEP 0.01
 #110 PRINT X;
 #120 NEXT X
@@ -343,7 +372,7 @@ READY
 #
 </pre>
 こちらはAltair680BASICの実行結果(比較用)です。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 100 FOR X=0 TO 1 STEP 0.01
 110 PRINT X;
 120 NEXT X
@@ -365,7 +394,7 @@ X=0   前回の結果の数値から新しいランダムな数値を生成す�
 X≠0  Xからランダムな数値を生成する<br>
 $0069-$006Dが0クリアされている初期状態ではRND(0)は0を返す。<br>
 本物のSBC6800ではスイッチ投入後のRAMのデータは不定なので、このようなケースはエミュレータでのみ発生すると思われます。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 READY
 #PRINT RND(0)
 0
@@ -388,7 +417,7 @@ READY
 </li><br>
 <li>
 PATCHコマンドでMikBUGに以降します。MikBUGのGコマンドでBASICにもどります。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 READY
 #PATCH
 
@@ -402,7 +431,7 @@ READY
 <h3>5．俳句のプログラム</h3>
 <p>
 五七五を出力するプログラムです。実数型BASICである必要性は皆無です。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 #LIST
 
 0100 DATA 75,83,84,78,72,77,89,82,87

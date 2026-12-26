@@ -1,7 +1,36 @@
-<html>
+<!DOCTYPE html>
+<html lang="ja">
 <head>
-   <title>SBC6800 Emulator</title>
-   <link rel="icon" href="./6800_16.png">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RainSoCode</title>
+  <link rel="icon" href="./6800_16.png" type="image/png">
+  <style>
+    /* PC（デフォルト）のサイズ */
+    body {
+      font-size: 16px;
+      line-height: 1.7;
+    }
+    h1 {
+      font-size: 32px;
+    }
+    h3 {
+      font-size: 20px;
+    }
+
+    /* スマートフォン（幅768px以下）のサイズ */
+    @media (max-width: 768px) {
+      body {
+        font-size: 18px;
+      }
+      h1 {
+        font-size: 26px;
+      }
+      h3 {
+        font-size: 18px;
+      }
+    }
+  </style>
 </head>
 <body>
 <h1>SBC6800 Emulator</h1>
@@ -29,7 +58,7 @@ SBC6800は一般的なPCと異なり、自前のディスプレイやキーボ�
 おおげさだけど直観的にわかりやすい方法は、
 PCを2台用意して、相互にシリアルケーブルでつなぎます。
 最近のPCはシリアルポートがないので、USB-シリアル変換ケーブルを使います。<br>
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
    __________________                                                                  __________________
    |----------------|                                                                  |----------------|
    ||              ||                                                                  ||              ||
@@ -52,7 +81,7 @@ PCその2にTeraTermなどをインストールします。<br>
 <li>
 PCを2台も用意したくない場合(普通そうだと思う)には、最近のPCはたいがい複数のUSBポートを備えているので、
 2つのUSBポートの間を、<br>
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
    __________________                USB-シリアル変換ケーブル                                             
    |----------------|                   _________                                                 
    ||              || USBポートその1   /        /|                                                
@@ -174,7 +203,7 @@ SBC6800で動かすためには以下の変更が必要です。
 <ol type="a">
 <li>
 入出力ルーチンをMikBUGを使うように設定
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
  :
 OUTCH EQU $E1D
 INCH EQU $E1AC
@@ -184,7 +213,7 @@ CONTRL EQU $E0D0
 </li>
 <li>
 変数の配置を修正<br>
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 :
 :
 *
@@ -228,7 +257,7 @@ https://www.waveguide.se/?article=some-6800-programs</a>
 <a href="https://www.waveguide.se/?article=20&file=othello.s19">S19</a>
 をMikBUGのLコマンドで読み込ませてください。<br>
 読み込みが終わったら、再度Lコマンドを発行して、以下を読み込ませてください。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 S11301705CBD04F1BDE1AC811B26037E0367397DC0
 
 S1130210098ABD04F196228B31BDE1D196238B412D
