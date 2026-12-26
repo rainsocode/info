@@ -1,8 +1,38 @@
-<html>
+<!DOCTYPE html>
+<html lang="ja">
 <head>
-   <title>COSMAC VIP Emulator on Android</title>
-      <link rel="icon" href="RainSoCode.png">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RainSoCode</title>
+  <link rel="icon" href="./RainSoCode.png" type="image/png">
+  <style>
+    /* PC（デフォルト）のサイズ */
+    body {
+      font-size: 16px;
+      line-height: 1.7;
+    }
+    h1 {
+      font-size: 32px;
+    }
+    h3 {
+      font-size: 20px;
+    }
+
+    /* スマートフォン（幅768px以下）のサイズ */
+    @media (max-width: 768px) {
+      body {
+        font-size: 18px;
+      }
+      h1 {
+        font-size: 26px;
+      }
+      h3 {
+        font-size: 18px;
+      }
+    }
+  </style>
 </head>
+
 <body>
 <h1>COSMAC VIP Emulator on Android</h1>
 <p><img src="Screenshot_20240207-143702.png" width="20%"></p>
@@ -47,7 +77,7 @@ OS(モニタプログラム)のリスト、CHIP8インタプリタ(仮想マシ�
 http://www.exemark.com/Microcontrollers/PopularElecwebc.pdf</a><br>
 
 以下は記事のなかに分散して記載されているプログラムをリストにまとめ直したものです。<br>
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 0000 90 B1 B2 B3 B4 F8 2D A3
 0008 F8 3F A2 F8 11 A1 D3 72
 0010 70 22 78 22 52 C4 C4 C4
@@ -247,7 +277,7 @@ Popular Electronics誌の1976年8月号に記載されたプログラムを入�
 この部分の表示は、メモリに記録されているプログラムコードを反映しています。
 
 というわけでこの写真からコードを再現することができます。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 0000 F8 2A A3       2A->D  D->R3.0
 0003 F8 3F A2       3F->D  D->R2.0
 0006 F8 0C A1       0C->D  D->R1.0 (i.e. R1=INT)
@@ -430,7 +460,7 @@ RCA COSMAC VIP CDP18S711 Instruction ManualのCOSMAC VIPの回路図を参照す
 カセットテープレコーダーのoutput → オペアンプCA3401 → CDP1802のEF2<br>
 のように接続されます。
 エミュレータでも.wavファイルのデータを時系列でそのままEF2に反映させるようにしています。<br>
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 public class TapeDeck {
     :
     public void machineCycle() {
@@ -452,7 +482,7 @@ public class TapeDeck {
 CDP1802のQ出力 → オペアンプCA3401 → カセットテープレコーダーのinput<br>
 のように接続されます。
 基本Q出力がそのままテープに記録されるので、エミュレータでも、Q出力をそのまま時系列で.wavファイルに記録するようにしています。<br>
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 public class TapeDeck {
     :
     public void machineCycle() {
@@ -598,7 +628,7 @@ on/off は setVolume() で設定しますが、欠点としては、
 セットしたら、すぐその音量になってくれるのでなく、
 少し時間をかけて、音量が大きくなったり、小さくなったりすることです。
 ゲームの効果音としては、ちょっとレスポンスが悪く感じます。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 import android.media.AudioTrack;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
@@ -668,7 +698,7 @@ on/off は setVolume() を使えばいいけど、
 MODE_STREAM にして、データで音量をコントロールする方法もありますが、
 今度は、少しレイテンシが生じます。
 ごく短い音だったら、音が聞こえないことがあります。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 import android.media.AudioTrack;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
@@ -754,7 +784,7 @@ OboeはAndroid Studioのサンプルプログラムhello oboeがあるので、�
 <a href="https://sourcegraph.com/github.com/android/ndk-samples/-/tree/hello-oboe">
 https://sourcegraph.com/github.com/android/ndk-samples/-/tree/hello-oboe</a><br>
 build APK してみるとエラーがでました。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 The option 'android.enablePrefab' is deprecated.
 It was removed in version 4.1 of the Android Gradle plugin.
 This property has been replaced by android.buildFeatures.prefab (DSL)
@@ -762,7 +792,7 @@ Affected Modules: app
 </pre>
 gradle.properitesのandroid.enablePrefab=true をコメントアウトしました。<br>
 でもまだエラーがでます。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 C:\Users\hayato\AndroidStudioProjects\HelloOboe\app\src\main\cpp\CMakeLists.txt : C/C++ debug|armeabi-v7a : CMake Error at C:\Users\hayato\AndroidStudioProjects\HelloOboe\app\src\main\cpp\CMakeLists.txt:22 (find_package):
   Could not find a package configuration file provided by "oboe" with any of
   the following names:
@@ -778,7 +808,7 @@ C:\Users\hayato\AndroidStudioProjects\HelloOboe\app\src\main\cpp\CMakeLists.txt 
 <a href="https://github.com/google/oboe/blob/master/docs/GettingStarted.md#option-1-using-pre-built-binaries-and-headers">
 https://github.com/google/oboe/blob/master/docs/GettingStarted.md#option-1-using-pre-built-binaries-and-headers</a>
 にしたがって build.gradle に以下追加
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 android {
 　　：
     buildFeatures {
@@ -857,7 +887,7 @@ R0を設定する動作を正確なタイミングで行わないといけない
 <p>
 以下はVIP用のヨコ64ｘタテ128の表示プログラムです。
 1.動かしてみる のプログラムを以下でおきかえると、Emma02でもひしゃげたエンタープライズが表示されました。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 Start     0000 90 B1 B2 R1.1,R2.1=00
           0003 B3 B4 R3.0,R4.0=00
           0005 F8 2D A3 R3.0=(main)
@@ -976,7 +1006,7 @@ R2 = 0013 に読むようになっています。
 この値が、アニメの速度などを決めています。
 COSMAC VIP(Emma02)では 0 が設定されてしまい、結果、アニメが動かなくなってしまうので、手直しをしています。
 
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 LOC COSMAC LNNO SOURCE LINE
     CODE
               1 .. AN 1802 ANIMATION PROGRAM by E. DEVEAUX
@@ -1118,7 +1148,7 @@ SystemClock.elapsedRealtimeNanos() で、
 1802の1サイクルあたりの経過時間を基準にとると誤差が大きいので、
 別途に10サイクルあたりの経過時間で補正をかけるようにして、
 相対的に誤差を小さくしています。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -1172,7 +1202,7 @@ SystemClock.elapsedRealtimeNanos() で、
 COSMAC VIPではタテに取り付けられていますので、
 layout.xmlのなかでrotationを指定しました。
 こうするとwidthとheightもrotationしてしまうのでサイズ指定に注意が必要です。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 layout/activity_main.xml
 
                 &lt;androidx.appcompat.widget.SwitchCompat
@@ -1194,7 +1224,7 @@ layout/activity_main.xml
 紹介されているWebページもありましたが、
 material designが指定されているせいかうまくいかないようです。
 結局themes.xmlに記述しました。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 values/themes.xml
 
     &lt;style name="Theme.Switch" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
@@ -1217,7 +1247,7 @@ values/themes.xml
     &lt;/style>
 </pre>
 スイッチのつまみをswitch_thumb.xmlで指定します。
-<pre style="font-size: 120%;">
+<pre style="font-size: 100%;">
 drawable/switch_thumb.xml
 
 &lt;?xml version="1.0" encoding="utf-8"?>
