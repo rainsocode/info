@@ -58,7 +58,7 @@ SBC6800は一般的なPCと異なり、自前のディスプレイやキーボ�
 おおげさだけど直観的にわかりやすい方法は、
 PCを2台用意して、相互にシリアルケーブルでつなぎます。
 最近のPCはシリアルポートがないので、USB-シリアル変換ケーブルを使います。<br>
-<pre style="font-size: 100%;">
+<pre style="font-size: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;">
    __________________                                                                  __________________
    |----------------|                                                                  |----------------|
    ||              ||                                                                  ||              ||
@@ -81,7 +81,7 @@ PCその2にTeraTermなどをインストールします。<br>
 <li>
 PCを2台も用意したくない場合(普通そうだと思う)には、最近のPCはたいがい複数のUSBポートを備えているので、
 2つのUSBポートの間を、<br>
-<pre style="font-size: 100%;">
+<pre style="font-size: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;">
    __________________                USB-シリアル変換ケーブル                                             
    |----------------|                   _________                                                 
    ||              || USBポートその1   /        /|                                                
@@ -203,7 +203,7 @@ SBC6800で動かすためには以下の変更が必要です。
 <ol type="a">
 <li>
 入出力ルーチンをMikBUGを使うように設定
-<pre style="font-size: 100%;">
+<pre style="font-size: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;">
  :
 OUTCH EQU $E1D
 INCH EQU $E1AC
@@ -213,7 +213,7 @@ CONTRL EQU $E0D0
 </li>
 <li>
 変数の配置を修正<br>
-<pre style="font-size: 100%;">
+<pre style="font-size: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;">
 :
 :
 *
@@ -257,7 +257,7 @@ https://www.waveguide.se/?article=some-6800-programs</a>
 <a href="https://www.waveguide.se/?article=20&file=othello.s19">S19</a>
 をMikBUGのLコマンドで読み込ませてください。<br>
 読み込みが終わったら、再度Lコマンドを発行して、以下を読み込ませてください。
-<pre style="font-size: 100%;">
+<pre style="font-size: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;">
 S11301705CBD04F1BDE1AC811B26037E0367397DC0
 
 S1130210098ABD04F196228B31BDE1D196238B412D
