@@ -1,0 +1,2174 @@
+
+
+2026/8/15 ソースを
+https://www.waveguide.se/?article=some-6800-programs
+から再度もらってきてやりなおし。
+
+直したとこ
+
+　OUTCH EQU $E1D1
+　INCH EQU $E1AC
+　CONTRL EQU $E0D0
+
+　 ORG $0100
+　QUDMAP RMB 64
+　COMMAP RMB 64 MUST FOLLOW QUDMAP IMMEDIATELY
+　SECMAP RMB 16 PACKED SECTOR (64*2 BITS) 00=., 01=*, 10=K, 11=B
+　<-- 256バイト境界をまたいでいるのがよくないのでは
+
+--> SRとLRの結果が一致
+
+
+
+以下 geminiさん とのセッション
+indexレジスタが256バイト境界を持つことは大きなヒントになりました。
+----------------------------
+
+それでは、コードにあたる前に、期待している動作と発生している不具合について説明します。
+このプログラムは、有名なstartrekゲームをmc6800のアセンブラ/マシンコードで実装したものです。
+プレイヤーはいくつかの定義されたコマンドを選択し、クリンゴンの宇宙船をやっつけていきます。
+以下、プログラムが動き出したところのログです。
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): S
+STARBASE IN QUADRANT: 2-6
+ENTER YOUR 3 LETTER ABORT PASSWORD: AAA
+
+IT IS STARDATE 2713.0
+THE KLINGONS NUMBER 37
+YOUR TIME LIMIT (IN STARDATES) = 43
+YOU ARE IN QUADRANT 5-2
+AND SECTOR 5-3
+363 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? 
+コマンドのなかにLR(Long　Range　Sensor)というコマンドがあります。
+以下はそのコマンドに対する応答の例です。
+
+COMMAND? LR
+SCAN FOR QUADRANT 1-3
+0000 0000 0000 
+0010 0071 0070 
+0050 0000 0032 
+
+
+COMMAND? 
+
+マトリクスの中央が今自分がいるSectorです。
+9×9のマトリクスの各数字は左から、それぞれの数をあらわします。
+Super Nova ... 0
+Star Base ... 0
+Stars ... 7
+Klingons ... 1
+またSR(Short Range Sendor)というコマンドもあります。
+以下はそのコマンドに対する応答の例です。
+
+COMMAND? SR
+
+* . E * . . . .   STARDATE: 8123.0
+. . . . . . . K   CONDITION: RED!!!
+. . . . . . . .   QUADRANT: 1-3
+. . . . . . . .   SECTOR:   1-3
+. . . . . . . .   ENERGY: 3000
+. . . . . . . .   KLINGONS: 30
+. . . . . . . .   SHIELDS: 3000 DOWN
+. . . . . . . .   TORPEDOS: 15
+
+COMMAND? 
+
+
+*がStar
+KがKlingon
+Eが私たちのエンタープライズ号です。
+そして、LRの情報によれば、Starは7つ表示されなくてはいけないはずですが、
+2つしか表示されていません。
+
+この例ではKlingonの数についてはどちらも1で整合していますが、
+Klingonの数についても矛盾することがしばしばあります。
+
+
+Sectorのデータを作っている/出力していると思われる箇所は以下の通りです。
+0604                         *
+0605                         * SHORT RANGE SCAN
+0606                         *
+0607 05a8 7d 00 62           SRSCAN TST DAMSRS
+0608 05ab 27 0f               BEQ SSCAN1
+0609 05ad 7d 00 79            TST SHUTCR
+0610 05b0 26 04               BNE SSCAN0
+0611 05b2 bd 0e 31            JSR RPTDAM
+0612 05b5 39                  RTS
+0613 05b6 ce 1a 4d           SSCAN0 LDX #SCBKUP
+0614 05b9 bd 02 59            JSR PSTRNG
+0615 05bc bd 02 4f           SSCAN1 JSR PCRLF
+0616 05bf 7f 00 50            CLR SCANY
+0617 05c2 96 4e               LDAA CNDFLG
+0618 05c4 81 02               CMPA #2
+0619 05c6 26 03               BNE SSCAN2
+0620 05c8 bd 03 82            JSR REFUEL
+0621 05cb ce 00 fc           SSCAN2 LDX #SECMAP
+0622 05ce df 33               STX TEMP2
+0623 05d0 bd 06 74            JSR DOSCAN
+0624 05d3 ce 11 87            LDX #SDATE
+0625 05d6 bd 02 48            JSR PDATA1
+0626 05d9 bd 04 1b            JSR OUTDAT
+0627 05dc bd 06 74            JSR DOSCAN
+0628 05df ce 11 94            LDX #CNDTNS
+0629 05e2 bd 02 48            JSR PDATA1
+0630 05e5 96 4e               LDAA CNDFLG
+0631 05e7 27 1a               BEQ SRSCN1
+0632 05e9 81 01               CMPA #1
+0633 05eb 27 11               BEQ SRSCN0
+0634 05ed 81 03               CMPA #3
+0635 05ef 27 05               BEQ OUTCN1
+0636 05f1 ce 0f b6            LDX #DOCKED
+0637 05f4 20 03               BRA OUTCND
+0638 05f6 ce 11 a2           OUTCN1 LDX #YELLOW
+0639 05f9 bd 02 48           OUTCND JSR PDATA1
+0640 05fc 20 0a               BRA SRSCN2
+0641                         *
+0642 05fe ce 11 aa           SRSCN0 LDX #RED
+0643 0601 20 f6               BRA OUTCND
+0644                         *
+0645 0603 ce 11 b1           SRSCN1 LDX #GREEN
+0646 0606 20 f1               BRA OUTCND
+0647                         *
+0648 0608 8d 6a              SRSCN2 BSR DOSCAN
+0649 060a ce 11 b7            LDX #QUADP
+0650 060d bd 02 48            JSR PDATA1
+0651 0610 bd 04 54            JSR OUTQUD
+0652 0613 8d 5f               BSR DOSCAN
+0653 0615 ce 11 c4            LDX #SECP
+0654 0618 bd 02 48            JSR PDATA1
+0655 061b bd 04 5f            JSR OUTSEC
+0656 061e 8d 54               BSR DOSCAN
+0657 0620 ce 11 d1            LDX #ENGSTR
+0658 0623 bd 02 48            JSR PDATA1
+0659 0626 de 58               LDX ENERGY
+0660 0628 df 31               STX TEMP
+0661 062a bd 05 49            JSR OUTBCD
+0662 062d 8d 45               BSR DOSCAN
+0663 062f ce 11 dc            LDX #KLSTR
+0664 0632 bd 02 48            JSR PDATA1
+0665 0635 bd 04 2d            JSR OUTKLN
+0666 0638 8d 3a               BSR DOSCAN
+0667 063a ce 11 e9            LDX #SHSTR
+0668 063d bd 02 48            JSR PDATA1
+0669 0640 de 3c               LDX SHENGY
+0670 0642 df 31               STX TEMP
+0671 0644 bd 05 49            JSR OUTBCD
+0672 0647 7d 00 57            TST SHIELD
+0673 064a 27 05               BEQ SRSCN4
+0674 064c ce 0f 9b            LDX #UPSCAS
+0675 064f 20 03               BRA SRSCN5
+0676                         *
+0677 0651 ce 0f bd           SRSCN4 LDX #DNSCAS
+0678 0654 bd 02 48           SRSCN5 JSR PDATA1
+0679 0657 8d 1b               BSR DOSCAN
+0680 0659 ce 11 f5            LDX #TRPSTR
+0681 065c bd 02 48            JSR PDATA1
+0682 065f 7f 00 31            CLR TEMP
+0683 0662 96 46               LDAA PHOTON
+0684 0664 8b 00               ADDA #0
+0685 0666 19                  DAA
+0686 0667 97 32               STAA TEMP+1
+0687 0669 bd 05 49            JSR OUTBCD
+0688 066c de 73               LDX QUDPTR UPDATE COMPUTER MAP
+0689 066e a6 00               LDAA 0,X
+0690 0670 bd 0b 7c            JSR UPDCMP
+0691 0673 39                  RTS
+0692                         *
+0693                         * OUTPUT 1 SHORT RANGE SCAN LINE
+0694                         *
+0695 0674 bd 02 4f           DOSCAN JSR PCRLF
+0696 0677 86 02               LDAA #2
+0697 0679 97 30               STAA COUNT
+0698 067b 7f 00 4f            CLR SCANX
+0699 067e 86 04              DOSCN LDAA #4
+0700 0680 97 51               STAA COUNT1
+0701 0682 de 33               LDX TEMP2
+0702 0684 a6 00               LDAA 0,X
+0703 0686 97 56              DOSCN0 STAA ASAVE
+0704 0688 96 4a               LDAA CURSCY
+0705 068a 91 50               CMPA SCANY IS IT Y-LOC OF ENTERPRISE?
+0706 068c 26 0d               BNE CHK0
+0707 068e 96 49               LDAA CURSCX
+0708 0690 91 4f               CMPA SCANX
+0709 0692 26 07               BNE CHK0
+0710 0694 86 45               LDAA #'E
+0711 0696 bd e1 d1            JSR OUTCH
+0712 0699 20 0f               BRA GOAHD
+0713 069b 96 56              CHK0 LDAA ASAVE
+0714 069d ce 02 13           DOSCN1 LDX #CHRTBL
+0715 06a0 84 03               ANDA #3
+0716 06a2 bd 04 70            JSR FIXXRG
+0717 06a5 a6 00               LDAA 0,X
+0718 06a7 bd e1 d1            JSR OUTCH
+0719 06aa bd 02 76           GOAHD JSR OUTS
+0720 06ad de 33               LDX TEMP2
+0721 06af 7c 00 4f            INC SCANX
+0722 06b2 7a 00 51            DEC COUNT1
+0723 06b5 27 06               BEQ DOSCN2
+0724 06b7 96 56               LDAA ASAVE
+0725 06b9 44                  LSRA
+0726 06ba 44                  LSRA
+0727 06bb 20 c9               BRA DOSCN0
+0728 06bd 08                 DOSCN2 INX
+0729 06be df 33               STX TEMP2
+0730 06c0 a6 00               LDAA 0,X
+0731 06c2 7a 00 30            DEC COUNT
+0732 06c5 26 b7               BNE DOSCN
+0733 06c7 7c 00 50            INC SCANY
+0734 06ca 39                  RTS
+0735                         *
+0736                         * SETUP SECTOR MAP
+0737                         *
+0738 06cb 7f 00 26           SETUPS CLR SECKLN
+0739 06ce ce 00 fc            LDX #SECMAP
+0740 06d1 c6 10               LDAB #16
+0741 06d3 4f                  CLRA
+0742 06d4 a7 00              SETPS1 STAA 0,X
+0743 06d6 08                  INX
+0744 06d7 5a                  DECB
+0745 06d8 26 fa               BNE SETPS1
+0746 06da ce 00 7c            LDX #QUDMAP
+0747 06dd 96 47               LDAA CURQUX
+0748 06df d6 48               LDAB CURQUY
+0749 06e1 97 56              STPSEX STAA ASAVE
+0750 06e3 5d                  TSTB
+0751 06e4 27 09               BEQ SETPS4
+0752 06e6 86 08              SETPS2 LDAA #8
+0753 06e8 08                 SETPS3 INX
+0754 06e9 4a                  DECA
+0755 06ea 26 fc               BNE SETPS3
+0756 06ec 5a                  DECB
+0757 06ed 26 f7               BNE SETPS2
+0758 06ef 96 56              SETPS4 LDAA ASAVE
+0759 06f1 27 04               BEQ SETPS6
+0760 06f3 08                 SETPS5 INX
+0761 06f4 4a                  DECA
+0762 06f5 26 fc               BNE SETPS5
+0763 06f7 7d 00 20           SETPS6 TST STPSFL
+0764 06fa 27 04               BEQ STPSNX
+0765 06fc 7f 00 20            CLR STPSFL
+0766 06ff 39                  RTS
+0767                         *
+0768 0700 df 73              STPSNX STX QUDPTR
+0769 0702 e6 00               LDAB 0,X
+0770 0704 d7 52               STAB SECINF
+0771 0706 27 36               BEQ SETP10
+0772 0708 c4 07               ANDB #7
+0773 070a 27 0a               BEQ SETPS7
+0774 070c d7 30               STAB COUNT
+0775 070e d7 26               STAB SECKLN
+0776 0710 86 02               LDAA #2
+0777 0712 97 53               STAA MASK
+0778 0714 8d 62               BSR PUTINM
+0779 0716 d6 52              SETPS7 LDAB SECINF
+0780 0718 c4 38               ANDB #$38
+0781 071a 27 0b               BEQ SETPS8
+0782 071c 54                  LSRB
+0783 071d 54                  LSRB
+0784 071e 54                  LSRB
+0785 071f d7 30               STAB COUNT
+0786 0721 86 01               LDAA #1
+0787 0723 97 53               STAA MASK
+0788 0725 8d 51               BSR PUTINM
+0789 0727 d6 52              SETPS8 LDAB SECINF
+0790 0729 c5 40               BITB #$40
+0791 072b 27 0a               BEQ SETPS9
+0792 072d 86 01               LDAA #1
+0793 072f 97 30               STAA COUNT
+0794 0731 86 03               LDAA #3
+0795 0733 97 53               STAA MASK
+0796 0735 8d 41               BSR PUTINM
+0797 0737 d6 52              SETPS9 LDAB SECINF
+0798 0739 2a 03               BPL SETP10
+0799 073b 7c 00 6f            INC SUPFLG
+0800 073e bd 02 7b           SETP10 JSR RANDOM
+0801 0741 84 07               ANDA #7
+0802 0743 97 4b               STAA TRIALX
+0803 0745 bd 02 7b            JSR RANDOM
+0804 0748 84 07               ANDA #7
+0805 074a 97 4c               STAA TRIALY
+0806 074c bd 07 c0            JSR CHKPOS
+0807 074f 7d 00 4d            TST FLAG
+0808 0752 26 ea               BNE SETP10
+0809 0754 96 4b               LDAA TRIALX
+0810 0756 97 49               STAA CURSCX
+0811 0758 96 4c               LDAA TRIALY
+0812 075a 97 4a               STAA CURSCY
+0813                         *
+0814                         * COMPUTE LOCAL KLINGON ENERGY
+0815                         *
+0816 075c d6 26              CSCKEN LDAB SECKLN
+0817 075e 58                  ASLB
+0818 075f ce 00 3e            LDX #KLNENG
+0819 0762 6f 00              CSCEXT CLR 0,X
+0820 0764 6f 01               CLR 1,X
+0821 0766 bd 02 7b           CSCKN1 JSR RANDOM
+0822 0769 8b 00               ADDA #0
+0823 076b 19                  DAA
+0824 076c 7f 00 31            CLR TEMP
+0825 076f 97 32               STAA TEMP+1
+0826 0771 bd 0a d0            JSR BCDADD
+0827 0774 5a                  DECB
+0828 0775 26 ef               BNE CSCKN1
+0829 0777 39                  RTS
+0830                         *
+0831                         * PUT OBJECTS IN SECTOR MAP
+0832                         *
+0833 0778 ce 00 fc           PUTINM LDX #SECMAP
+0834 077b bd 02 7b            JSR RANDOM
+0835 077e 84 0f               ANDA #$F
+0836 0780 97 5a               STAA TSAVE1
+0837 0782 bd 04 70            JSR FIXXRG
+0838 0785 e6 00               LDAB 0,X
+0839 0787 bd 02 7b            JSR RANDOM
+0840 078a 84 03               ANDA #3
+0841 078c 97 56               STAA ASAVE
+0842 078e 27 05               BEQ PUTIN2
+0843 0790 56                 PUTIN1 RORB
+0844 0791 56                  RORB
+0845 0792 4a                  DECA
+0846 0793 26 fb               BNE PUTIN1
+0847 0795 c5 03              PUTIN2 BITB #3
+0848 0797 26 df               BNE PUTINM
+0849 0799 da 53               ORAB MASK
+0850 079b 96 56               LDAA ASAVE
+0851 079d 27 05               BEQ PUTIN4
+0852 079f 59                 PUTIN3 ROLB
+0853 07a0 59                  ROLB
+0854 07a1 4a                  DECA
+0855 07a2 26 fb               BNE PUTIN3
+0856 07a4 e7 00              PUTIN4 STAB 0,X
+0857 07a6 7a 00 30            DEC COUNT
+0858 07a9 26 cd               BNE PUTINM
+0859 07ab 96 53               LDAA MASK
+0860 07ad 81 03               CMPA #3
+0861 07af 26 0e               BNE PUTIN6
+0862 07b1 d6 5a               LDAB TSAVE1
+0863 07b3 0c                  CLC
+0864 07b4 56                  RORB
+0865 07b5 96 56               LDAA ASAVE
+0866 07b7 24 02               BCC PUTIN5
+0867 07b9 8b 04               ADDA #4
+0868 07bb 97 23              PUTIN5 STAA BASESX
+0869 07bd d7 24               STAB BASESY
+0870 07bf 39                 PUTIN6 RTS
+0871                         *
+0872                         * CHECK FOR EMPTY POSITIONS
+0873                         *
+0874 07c0 7f 00 4d           CHKPOS CLR FLAG
+0875 07c3 df 35               STX XTEMP
+0876 07c5 ce 00 fc            LDX #SECMAP
+0877 07c8 96 4c               LDAA TRIALY
+0878 07ca 27 05               BEQ CHKPO2
+0879 07cc 08                 CHKPO1 INX
+0880 07cd 08                  INX
+0881 07ce 4a                  DECA
+0882 07cf 26 fb               BNE CHKPO1
+0883 07d1 96 4b              CHKPO2 LDAA TRIALX
+0884 07d3 81 03               CMPA #3
+0885 07d5 23 03               BLS CHKPO3
+0886 07d7 08                  INX
+0887 07d8 80 04               SUBA #4
+0888 07da e6 00              CHKPO3 LDAB 0,X
+0889 07dc 97 56               STAA ASAVE
+0890 07de 27 05               BEQ CHKPO5
+0891 07e0 54                 CHKPO4 LSRB
+0892 07e1 54                  LSRB
+0893 07e2 4a                  DECA
+0894 07e3 26 fb               BNE CHKPO4
+0895 07e5 c4 03              CHKPO5 ANDB #3
+0896 07e7 27 10               BEQ CHKPO6
+0897 07e9 d7 4d               STAB FLAG
+0898 07eb 7d 00 29            TST STCFLG
+0899 07ee 27 09               BEQ CHKPO6
+0900 07f0 7d 00 78            TST PHTFLG
+0901 07f3 26 07               BNE CHKPO7
+0902 07f5 c1 02               CMPB #2
+0903 07f7 27 03               BEQ CHKPO7
+0904 07f9 de 35              CHKPO6 LDX XTEMP
+0905 07fb 39                  RTS
+0906                         *
+0907 07fc c6 fc              CHKPO7 LDAB #$FC
+0908 07fe 96 56               LDAA ASAVE
+0909 0800 27 06               BEQ CHKPO9
+0910 0802 0d                  SEC
+0911 0803 59                 CHKPO8 ROLB
+0912 0804 59                  ROLB
+0913 0805 4a                  DECA
+0914 0806 26 fb               BNE CHKPO8
+0915 0808 e4 00              CHKPO9 ANDB 0,X
+0916 080a e7 00               STAB 0,X
+0917 080c 20 eb               BRA CHKPO6
+
+
+さいわい、アセンブラのソースが手元にあります。
+以下が指摘のあった部分だと思います。このリストへの修正を提示してください。
+それをもとに、再度アセンブラにかけてみて、動作状況を確認したいです。
+*
+* PUT OBJECTS IN SECTOR MAP
+*
+PUTINM LDX #SECMAP
+ JSR RANDOM
+ ANDA #$F
+ STAA TSAVE1
+ JSR FIXXRG
+ LDAB 0,X
+ JSR RANDOM
+ ANDA #3
+ STAA ASAVE
+ BEQ PUTIN2
+PUTIN1 RORB
+ RORB
+ DECA
+ BNE PUTIN1
+PUTIN2 BITB #3
+ BNE PUTINM
+ ORAB MASK
+ LDAA ASAVE
+ BEQ PUTIN4
+PUTIN3 ROLB
+ ROLB
+ DECA
+ BNE PUTIN3
+PUTIN4 STAB 0,X
+ DEC COUNT
+ BNE PUTINM
+ LDAA MASK
+ CMPA #3
+ BNE PUTIN6
+ LDAB TSAVE1
+ CLC
+ RORB
+ LDAA ASAVE
+ BCC PUTIN5
+ ADDA #4
+PUTIN5 STAA BASESX
+ STAB BASESY
+PUTIN6 RTS
+
+
+Sとタイプしたところ応答がなくなってしまいました。
+ 
+*M 1F48
+*1F48 00  02
+*1F49 00  00
+*1F4A 00  
+*G 
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): S
+
+まず、指摘の点が正しく反映されているかどうか確認をお願いします。
+以下が更新されたリスティングです。
+0819                         *
+0820                         * PUT OBJECTS IN SECTOR MAP
+0821                         *
+0822 0775 ce 00 fc           PUTINM LDX #SECMAP
+0823 0778 bd 02 7e            JSR RANDOM
+0824 077b 84 0f               ANDA #$F
+0825 077d 97 5a               STAA TSAVE1
+0826 077f bd 04 6d            JSR FIXXRG
+0827 0782 bd 02 7e            JSR RANDOM
+0828 0785 84 03               ANDA #3
+0829 0787 97 56               STAA ASAVE
+0830 0789 e6 00               LDAB 0,X
+0831 078b 96 56               LDAA ASAVE
+0832 078d 27 05               BEQ PUTIN2
+0833 078f 56                 PUTIN1 RORB
+0834 0790 56                  RORB
+0835 0791 4a                  DECA
+0836 0792 26 fb               BNE PUTIN1
+0837 0794 c5 03              PUTIN2 BITB #3
+0838 0796 26 dd               BNE PUTINM
+0839 0798 da 53               ORAB MASK
+0840 079a 96 56               LDAA ASAVE
+0841 079c 27 05               BEQ PUTIN4
+0842 079e 59                 PUTIN3 ROLB
+0843 079f 59                  ROLB
+0844 07a0 4a                  DECA
+0845 07a1 26 fb               BNE PUTIN3
+0846 07a3 e7 00              PUTIN4 STAB 0,X
+0847 07a5 7a 00 30            DEC COUNT
+0848 07a8 26 cb               BNE PUTINM
+0849 07aa 96 53               LDAA MASK
+0850 07ac 81 03               CMPA #3
+0851 07ae 26 0e               BNE PUTIN6
+0852 07b0 d6 5a               LDAB TSAVE1
+0853 07b2 0c                  CLC
+0854 07b3 56                  RORB
+0855 07b4 96 56               LDAA ASAVE
+0856 07b6 24 02               BCC PUTIN5
+0857 07b8 8b 04               ADDA #4
+0858 07ba 97 23              PUTIN5 STAA BASESX
+0859 07bc d7 24               STAB BASESY
+0860 07be 39                 PUTIN6 RTS
+
+それから応答がなくなってしまった理由として乱数のルーチンを疑っています。
+以下を調べてみてください。
+0166 027c 20 f6               BRA OUTDIG
+0167                         *
+0168                         * LIB RANDOM
+0169                         *
+0170 027e 37                 RANDOM PSHB
+0171 027f c6 08               LDAB #8
+0172 0281 b6 01 0f           RPT LDAA STUF+3
+0173 0284 48                  ASLA
+0174 0285 48                  ASLA
+0175 0286 48                  ASLA
+0176 0287 b8 01 0f            EORA STUF+3
+0177 028a 48                  ASLA
+0178 028b 48                  ASLA
+0179 028c 79 01 0c            ROL STUF
+0180 028f 79 01 0d            ROL STUF+1
+0181 0292 79 01 0e            ROL STUF+2
+0182 0295 79 01 0f            ROL STUF+3
+0183 0298 5a                  DECB
+0184 0299 26 e6               BNE RPT
+0185 029b 33                  PULB
+0186 029c b6 01 0c            LDAA STUF
+0187 029f 39                  RTS
+
+
+
+応答がなくなってしまう問題は解消されましたが、
+LRとSRで情報が整合しない問題は解消されていません。
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): S
+STARBASE IN QUADRANT: 3-8
+ENTER YOUR 3 LETTER ABORT PASSWORD: AAA
+
+IT IS STARDATE 7522.0
+THE KLINGONS NUMBER 37
+YOUR TIME LIMIT (IN STARDATES) = 33
+YOU ARE IN QUADRANT 6-5
+AND SECTOR 6-7
+170 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? LR
+SCAN FOR QUADRANT 6-5
+0030 0061 0070 
+0071 0032 0071 
+0020 0040 0030 
+
+133 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? SR
+
+. . . . . . . .   STARDATE: 7522.0
+. . . . . . . .   CONDITION: RED!!!
+. . . . . . . .   QUADRANT: 6-5
+. . . . . . . .   SECTOR:   6-7
+. . . . . . . .   ENERGY: 2697
+. . . . . . E .   KLINGONS: 37
+. . . . . . . .   SHIELDS: 3000 DOWN
+. . . . . . . .   TORPEDOS: 15
+111 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? 
+
+当該部分のリスティングを添付します。
+0819                         *
+0820                         * PUT OBJECTS IN SECTOR MAP (FIXED - NO HANG)
+0821                         *
+0822 0775 ce 00 fc           PUTINM LDX #SECMAP
+0823 0778 bd 02 7e            JSR RANDOM
+0824 077b 84 0f               ANDA #$F
+0825 077d 97 5a               STAA TSAVE1
+0826 077f bd 04 6d            JSR FIXXRG       * X = SECMAP + Offset
+0827 0782 bd 02 7e            JSR RANDOM
+0828 0785 84 03               ANDA #3
+0829 0787 97 56               STAA ASAVE       * ASAVE = 0..3
+0830                         
+0831 0789 e6 00               LDAB 0,X         * メモリの現在の1バイトをロード
+0832 078b 96 56               LDAA ASAVE
+0833 078d 27 05               BEQ PUTIN2
+0834                         
+0835                         * 検査用にBを右シフト
+0836 078f 56                 PUTIN1 RORB
+0837 0790 56                  RORB
+0838 0791 4a                  DECA
+0839 0792 26 fb               BNE PUTIN1
+0840                         
+0841 0794 c5 03              PUTIN2 BITB #3
+0842 0796 26 dd               BNE PUTINM       * 空いていなければ再抽選 (無限ループ防止のため空きがある場所を探す)
+0843                         
+0844                         * --- 書き込み値の作成 ---
+0845 0798 96 53               LDAA MASK        * 配置オブジェクトのビット (1, 2, 3)
+0846 079a d6 56               LDAB ASAVE
+0847 079c 27 05               BEQ PUTIN4       * ASAVE=0 ならシフト不要
+0848                         
+0849                         * MASK(A) を元の位置まで左シフト
+0850 079e 48                 PUTIN3 ASLA
+0851 079f 48                  ASLA
+0852 07a0 5a                  DECB
+0853 07a1 26 fb               BNE PUTIN3
+0854                         
+0855 07a3 aa 00              PUTIN4 ORAA 0,X   * メモリの元の値とOR合成！
+0856 07a5 a7 00               STAA 0,X   * メモリへ書き戻し
+0857                         
+0858 07a7 7a 00 30            DEC COUNT
+0859 07aa 26 c9               BNE PUTINM
+0860                         
+0861 07ac 96 53               LDAA MASK
+0862 07ae 81 03               CMPA #3
+0863 07b0 26 0e               BNE PUTIN6
+0864                         
+0865 07b2 d6 5a               LDAB TSAVE1
+0866 07b4 0c                  CLC
+0867 07b5 56                  RORB
+0868 07b6 96 56               LDAA ASAVE
+0869 07b8 24 02               BCC PUTIN5
+0870 07ba 8b 04               ADDA #4
+0871 07bc 97 23              PUTIN5 STAA BASESX
+0872 07be d7 24               STAB BASESY
+0873                         
+0874 07c0 39                 PUTIN6 RTS
+
+LRの結果である0032について、
+左から
+super nova:0
+star base:0
+star:3
+klingon:2
+です。
+starとlingonの位置(桁)を入違って認識してませんか。
+
+still間違っています。
+(誤) LR表示: 0032 （クリンゴン 3隻、スター 2個）
+(正) LR表示: 0032 （スター 3個、クリンゴン 2隻）
+再度確認してください。
+
+
+ 応答しなくなってしまいました。
+*M 1F48
+*1F48 62  02
+*1F49 00  00
+*1F4A 6C  
+*G 
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): S
+
+
+以下LSRBへの変更後のリスティングです。
+0819                         *
+0820                         * PUT OBJECTS IN SECTOR MAP
+0821                         *
+0822 0775 ce 00 fc           PUTINM LDX #SECMAP
+0823 0778 bd 02 7e            JSR RANDOM
+0824 077b 84 0f               ANDA #$F
+0825 077d 97 5a               STAA TSAVE1
+0826 077f bd 04 6d            JSR FIXXRG
+0827 0782 bd 02 7e            JSR RANDOM
+0828 0785 84 03               ANDA #3
+0829 0787 97 56               STAA ASAVE
+0830 0789 e6 00               LDAB 0,X
+0831 078b 96 56               LDAA ASAVE
+0832 078d 27 05               BEQ PUTIN2
+0833 078f 54                 PUTIN1 LSRB
+0834 0790 54                  LSRB
+0835 0791 4a                  DECA
+0836 0792 26 fb               BNE PUTIN1
+0837 0794 c5 03              PUTIN2 BITB #3
+0838 0796 26 dd               BNE PUTINM
+0839 0798 96 53               LDAA MASK
+0840 079a 84 03               ANDA #3
+0841 079c d6 56               LDAB ASAVE
+0842 079e 27 05               BEQ PUTIN4
+0843 07a0 48                 PUTIN3 ASLA
+0844 07a1 48                  ASLA
+0845 07a2 5a                  DECB
+0846 07a3 26 fb               BNE PUTIN3
+0847 07a5 aa 00              PUTIN4 ORAA 0,X
+0848 07a7 a7 00               STAA 0,X
+0849 07a9 7a 00 30            DEC COUNT
+0850 07ac 26 c7               BNE PUTINM
+0851 07ae 96 53               LDAA MASK
+0852 07b0 81 03               CMPA #3
+0853 07b2 26 0e               BNE PUTIN6
+0854 07b4 d6 5a               LDAB TSAVE1
+0855 07b6 0c                  CLC
+0856 07b7 56                  RORB
+0857 07b8 96 56               LDAA ASAVE
+0858 07ba 24 02               BCC PUTIN5
+0859 07bc 8b 04               ADDA #4
+0860 07be 97 23              PUTIN5 STAA BASESX
+0861 07c0 d7 24               STAB BASESY
+0862 07c2 39                 PUTIN6 RTS
+
+
+以下の指摘についてコメントします。
+　しかし、その直後の 0782 でもう一度 JSR RANDOM を呼び出しています。
+　この RANDOM ルーチン内で、もし X レジスタが保存されずに汎用ワーク等として破壊されている場合
+RANDOMを再掲します。Xの破壊は発生しないと考えます。
+
+0167                         *
+0168                         * LIB RANDOM
+0169                         *
+0170 027e 37                 RANDOM PSHB
+0171 027f c6 08               LDAB #8
+0172 0281 b6 01 0f           RPT LDAA STUF+3
+0173 0284 48                  ASLA
+0174 0285 48                  ASLA
+0175 0286 48                  ASLA
+0176 0287 b8 01 0f            EORA STUF+3
+0177 028a 48                  ASLA
+0178 028b 48                  ASLA
+0179 028c 79 01 0c            ROL STUF
+0180 028f 79 01 0d            ROL STUF+1
+0181 0292 79 01 0e            ROL STUF+2
+0182 0295 79 01 0f            ROL STUF+3
+0183 0298 5a                  DECB
+0184 0299 26 e6               BNE RPT
+0185 029b 33                  PULB
+0186 029c b6 01 0c            LDAA STUF
+0187 029f 39                  RTS
+
+次の指摘についてコメントします。
+　LSRB に変更したことでコード全体のバイト数が元のコードと変わり、
+　ジャンプオフセット（$DD や $C7）が1バイトずれて別の命令の途中に飛び込んだ
+これは発生しません。
+RORB（56）をLSRB（54）に変更したので、バイトのずれは発生しません。
+
+上記を踏まえて、提示されたスニペットに変更の必要があるかないか、確認してください。
+
+
+応答しなくなってしまう問題に変わりはありません。
+*G 
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): S
+
+
+以下リスティングです。
+0819 0775 ce 00 fc           PUTINM LDX #SECMAP
+0820 0778 bd 02 7e            JSR RANDOM
+0821 077b 84 0f               ANDA #$F
+0822 077d 97 5a               STAA TSAVE1
+0823 077f bd 04 6d            JSR FIXXRG
+0824 0782 bd 02 7e           RETRY JSR RANDOM
+0825 0785 84 03               ANDA #3
+0826 0787 97 56               STAA ASAVE
+0827 0789 e6 00               LDAB 0,X
+0828 078b 96 56               LDAA ASAVE
+0829 078d 27 05               BEQ PUTIN2
+0830 078f 54                 PUTIN1 LSRB
+0831 0790 54                  LSRB
+0832 0791 4a                  DECA
+0833 0792 26 fb               BNE PUTIN1
+0834 0794 c5 03              PUTIN2 BITB #3
+0835 0796 26 ea               BNE RETRY        * 衝突時は0782(RETRY)へ直接ジャンプ
+0836 0798 96 53               LDAA MASK
+0837 079a 84 03               ANDA #3
+0838 079c d6 56               LDAB ASAVE
+0839 079e 27 05               BEQ PUTIN4
+0840 07a0 48                 PUTIN3 ASLA
+0841 07a1 48                  ASLA
+0842 07a2 5a                  DECB
+0843 07a3 26 fb               BNE PUTIN3
+0844 07a5 aa 00              PUTIN4 ORAA 0,X
+0845 07a7 a7 00               STAA 0,X
+0846 07a9 7a 00 30            DEC COUNT
+0847 07ac 26 c7               BNE PUTINM
+0848 07ae 96 53               LDAA MASK
+0849 07b0 81 03               CMPA #3
+0850 07b2 26 0e               BNE PUTIN6
+0851 07b4 d6 5a               LDAB TSAVE1
+0852 07b6 0c                  CLC
+0853 07b7 56                  RORB
+0854 07b8 96 56               LDAA ASAVE
+0855 07ba 24 02               BCC PUTIN5
+0856 07bc 8b 04               ADDA #4
+0857 07be 97 23              PUTIN5 STAA BASESX
+0858 07c0 d7 24               STAB BASESY
+0859 07c2 39                 PUTIN6 RTS
+
+以下は無限ループと思われる箇所のトレース情報です。
+特殊な形式ですが理解できますか？
+0745 84 ANDA #07 A:00 -> A:00 N:0 Z:1 V:0
+0747 97 STAA 4C A:00 D:00 -> N:0 Z:1 V:0
+0749 BD JSR 07C3 -> PC:07C3
+07C3 7F CLR 004D D:03
+07C6 DF STX 35 X:00FC -> N:0 Z:0 V:0
+07C8 CE LDX #00FC -> X:00FC N:0 Z:0 V:0
+07CB 96 LDAA 4C A:00 D:00 -> A:00 N:0 Z:1 V:0
+07CD 27 BEQ 05 Z:1 -> PC:07D4
+07D4 96 LDAA 4B A:00 D:00 -> A:00 N:0 Z:1 V:0
+07D6 81 CMPA #03 A:00 -> N:1 Z:0 V:0 C:1
+07D8 23 BLS 03 Z:0 C:1 -> PC:07DD
+07DD E6 LDAB 00,X X:00FC 00+X:00FC B:03 D:03 -> B:03 N:0 Z:0 V:0
+07DF 97 STAA 56 A:00 D:00 -> N:0 Z:1 V:0
+07E1 27 BEQ 05 Z:1 -> PC:07E8
+07E8 C4 ANDB #03 B:03 -> B:03 N:0 Z:0 V:0
+07EA 27 BEQ 10 Z:0 -> PC:07EC
+07EC D7 STAB 4D B:03 D:00 -> N:0 Z:0 V:0
+07EE 7D TST 0029 D:00 -> N:0 Z:1 V:0 C:0
+07F1 27 BEQ 09 Z:1 -> PC:07FC
+07FC DE LDX 35 -> X:00FC N:0 Z:0 V:0
+07FE 39 RTS -> PC:074C
+074C 7D TST 004D D:03 -> N:0 Z:0 V:0 C:0
+074F 26 BNE EA Z:0 -> PC:073B
+073B BD JSR 027E -> PC:027E
+027E 37 PSHB B:03
+027F C6 LDAB #08 B:03 -> B:08 N:0 Z:0 V:0
+0281 B6 LDAA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+0284 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0285 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0286 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0287 B8 EORA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+028A 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028B 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028C 79 ROL 010C D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+028F 79 ROL 010D D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0292 79 ROL 010E D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0295 79 ROL 010F D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0298 5A DECB B:08 -> B:07 N:0 Z:0 V:0
+0299 26 BNE E6 Z:0 -> PC:0281
+0281 B6 LDAA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+0284 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0285 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0286 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0287 B8 EORA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+028A 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028B 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028C 79 ROL 010C D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+028F 79 ROL 010D D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0292 79 ROL 010E D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0295 79 ROL 010F D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0298 5A DECB B:07 -> B:06 N:0 Z:0 V:0
+0299 26 BNE E6 Z:0 -> PC:0281
+0281 B6 LDAA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+0284 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0285 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0286 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0287 B8 EORA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+028A 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028B 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028C 79 ROL 010C D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+028F 79 ROL 010D D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0292 79 ROL 010E D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0295 79 ROL 010F D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0298 5A DECB B:06 -> B:05 N:0 Z:0 V:0
+0299 26 BNE E6 Z:0 -> PC:0281
+0281 B6 LDAA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+0284 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0285 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0286 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0287 B8 EORA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+028A 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028B 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028C 79 ROL 010C D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+028F 79 ROL 010D D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0292 79 ROL 010E D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0295 79 ROL 010F D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0298 5A DECB B:05 -> B:04 N:0 Z:0 V:0
+0299 26 BNE E6 Z:0 -> PC:0281
+0281 B6 LDAA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+0284 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0285 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0286 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0287 B8 EORA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+028A 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028B 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028C 79 ROL 010C D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+028F 79 ROL 010D D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0292 79 ROL 010E D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0295 79 ROL 010F D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0298 5A DECB B:04 -> B:03 N:0 Z:0 V:0
+0299 26 BNE E6 Z:0 -> PC:0281
+0281 B6 LDAA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+0284 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0285 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0286 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0287 B8 EORA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+028A 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028B 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028C 79 ROL 010C D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+028F 79 ROL 010D D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0292 79 ROL 010E D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0295 79 ROL 010F D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0298 5A DECB B:03 -> B:02 N:0 Z:0 V:0
+0299 26 BNE E6 Z:0 -> PC:0281
+0281 B6 LDAA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+0284 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0285 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0286 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0287 B8 EORA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+028A 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028B 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028C 79 ROL 010C D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+028F 79 ROL 010D D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0292 79 ROL 010E D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0295 79 ROL 010F D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0298 5A DECB B:02 -> B:01 N:0 Z:0 V:0
+0299 26 BNE E6 Z:0 -> PC:0281
+0281 B6 LDAA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+0284 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0285 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0286 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+0287 B8 EORA 010F A:00 D:00 -> A:00 N:0 Z:1 V:0
+028A 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028B 48 ALSA A:00 -> A:00 N:0 Z:1 V:0 C:0
+028C 79 ROL 010C D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+028F 79 ROL 010D D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0292 79 ROL 010E D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0295 79 ROL 010F D:00 C:0 -> D:00 N:0 Z:1 V:0 C:0
+0298 5A DECB B:01 -> B:00 N:0 Z:1 V:0
+0299 26 BNE E6 Z:1 -> PC:029B
+029B 33 PULB -> B:03
+029C B6 LDAA 010C A:00 D:00 -> A:00 N:0 Z:1 V:0
+029F 39 RTS -> PC:073E
+073E 84 ANDA #07 A:00 -> A:00 N:0 Z:1 V:0
+0740 97 STAA 4B A:00 D:00 -> N:0 Z:1 V:0
+0742 BD JSR 027E -> PC:027E
+
+われわれはPUTINMに固執しすぎていると考えます。
+
+
+以下がSTUFのリスティングです。まともに初期化されていません。
+0095 010c                    STUF RMB 4 SEED FOR RANDOM FUNCTION
+
+適当に値を設定したところ、フリーズする問題は解消されました。
+*M 1F48
+*1F48 00  02
+*1F49 00  00
+*1F4A 00  
+*M 010C
+*010C 00  12
+*010D 00  34
+*010E 00  56
+*010F 00  78
+*0110 00  
+*G 
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): S
+STARBASE IN QUADRANT: 6-3
+ENTER YOUR 3 LETTER ABORT PASSWORD: AAA
+
+IT IS STARDATE 7145.0
+THE KLINGONS NUMBER 26
+YOUR TIME LIMIT (IN STARDATES) = 43
+YOU ARE IN QUADRANT 8-6
+AND SECTOR 8-4
+
+COMMAND? LR
+SCAN FOR QUADRANT 8-6
+0011 0040 0070 
+0001 0050 0071 
+0000 0000 0000 
+
+
+COMMAND? SR
+
+. . . . * . . .   STARDATE: 7145.0
+* . * . . . . .   CONDITION: GREEN
+. . . . . . . .   QUADRANT: 8-6
+. . . . . . . .   SECTOR:   8-4
+. . . . . . . .   ENERGY: 3000
+. . . . . . . .   KLINGONS: 26
+. . . . . . . .   SHIELDS: 3000 DOWN
+. . . E . . . .   TORPEDOS: 15
+
+COMMAND? SD
+ABORT SEQUENCE STARTED - WHAT WAS YOUR PASSWORD? AAA
+ENTERPRISE HAS BEEN DESTROYED - ALL HANDS LOST!
+YOUR MISSION WAS A FAILURE, THE FEDERATION MUST SURRENDER.
+WOULD YOU LIKE TO PLAY AGAIN? (Y-N): Y
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): S
+STARBASE IN QUADRANT: 1-7
+ENTER YOUR 3 LETTER ABORT PASSWORD: AAA
+
+IT IS STARDATE 3790.0
+THE KLINGONS NUMBER 33
+YOUR TIME LIMIT (IN STARDATES) = 45
+YOU ARE IN QUADRANT 1-6
+AND SECTOR 8-7
+
+COMMAND? LR
+SCAN FOR QUADRANT 1-6
+0000 0000 0000 
+0020 0040 0070 
+0060 0031 0061 
+
+
+COMMAND? SR
+
+. . . . . . . .   STARDATE: 3790.0
+. . . . . . . .   CONDITION: GREEN
+. . . . . . . .   QUADRANT: 1-6
+. . . . . . . .   SECTOR:   8-7
+. . . . . . . .   ENERGY: 3000
+. . . . . . . .   KLINGONS: 33
+. . . . . . . .   SHIELDS: 3000 DOWN
+. . . . . . E .   TORPEDOS: 15
+
+COMMAND? 
+
+上記のうち2回目のSHORT OR LONG.... あたりから、
+COMMAND? までトレースをとりましたが、
+すべてをここに貼り付けるのは無理です。
+トレースのなかで注目すべきアドレスはどこでしょう？
+そのアドレスの前後をここに貼り付けます。
+
+
+
+0775は8回呼ばれています。
+
+07A7は4回呼ばれています。
+07A7 A7 STAA 00,X X:0004 00+X:0004 A:69 D:68
+07A7 A7 STAA 00,X X:0006 00+X:0006 A:01 D:00
+07A7 A7 STAA 00,X X:0008 00+X:0008 A:71 D:70
+07A7 A7 STAA 00,X X:0009 00+X:0009 A:9D D:9C
+
+07A9: DEC COUNT から 07AC: BNE PUTINM のループを正常に抜けて 07C2: RTS に到達しているようです。
+07A7 A7 STAA 00,X X:0004 00+X:0004 A:69 D:68 <--- トレースファイルの310526行目
+07A9 7A DEC 0030 D:04 -> D:03 N:0 Z:0 V:0
+07AC 26 BNE C7 Z:0 -> PC:0775
+0775 CE LDX #00FC -> X:00FC N:0 Z:0 V:0
+ :
+ :
+07B0 81 CMPA #03 A:01 -> N:1 Z:0 V:0 C:1  <--- トレースファイルの311520行目
+07B2 26 BNE 0E Z:0 -> PC:07C2
+07C2 39 RTS -> PC:0724
+0724 D6 LDAB 52 B:00 D:20 -> B:20 N:0 Z:0 V:0
+
+00FCへの書き込み
+02A9 6F CLR 00,X X:00FC 00+X:00FC D:00 -> D:00 N:0 Z:1 V:0 C:0
+　これは多分、初期設定です。
+06D1 A7 STAA 00,X X:00FC 00+X:00FC A:00 D:00
+
+*M 07C2
+*07C2 39  3F
+*07C3 7F  
+*G 
+
+00FC～010Bまでの値
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): SC9 00 01 00FD 07C2 1EF4 
+*M 00FC
+*00FC 00
+*00FD 40 
+*00FE 00 
+*00FF 04 
+*0100 00 
+*0101 00 
+*0102 00 
+*0103 00 
+*0104 00 
+*0105 00 
+*0106 00 
+*0107 00 
+*0108 00 
+*0109 00 
+*010A 00 
+*010B 00  
+*
+
+
+
+動作を試してみました。SRとLRの矛盾は解消されていませんが今までとは違う挙動に見えます。
+先の修正はアドホックに過ぎるように感じます。
+FIXXRGのリスティングです。
+0440                         *
+0441                         * ADD THE A-REG TO THE INDEX REGISTER
+0442                         *
+0443 046d df 31              FIXXRG STX TEMP
+0444 046f 9b 32               ADDA TEMP+1
+0445 0471 97 32               STAA TEMP+1
+0446 0473 de 31               LDX TEMP
+0447 0475 39                  RTS
+
+
+PUTINMのバイパスを直さないといけませんが、
+うっかり元のコードの保存を忘れてしまっています。
+提示をお願いします。
+
+
+修正を適用したらフリーズしてしまいました。
+
+*M 1F48
+*1F48 00  02
+*1F49 00  00
+*1F4A 00  
+*M 010C
+*010C 00  12
+*010D 00  34
+*010E 00  56
+*010F 00  78
+*0110 00  
+*G 
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): S
+
+
+そこで、
+PUTINMは変更が累積してよくわからない状態になっているので最初の状態に巻き戻します。
+0822                         *
+0823                         * PUT OBJECTS IN SECTOR MAP
+0824                         *
+0825 077a ce 00 fc           PUTINM LDX #SECMAP
+0826 077d bd 02 7e            JSR RANDOM
+0827 0780 84 0f               ANDA #$F
+0828 0782 97 5a               STAA TSAVE1
+0829 0784 bd 04 6d            JSR FIXXRG
+0830 0787 e6 00               LDAB 0,X
+0831 0789 bd 02 7e            JSR RANDOM
+0832 078c 84 03               ANDA #3
+0833 078e 97 56               STAA ASAVE
+0834 0790 27 05               BEQ PUTIN2
+0835 0792 56                 PUTIN1 RORB
+0836 0793 56                  RORB
+0837 0794 4a                  DECA
+0838 0795 26 fb               BNE PUTIN1
+0839 0797 c5 03              PUTIN2 BITB #3
+0840 0799 26 df               BNE PUTINM
+0841 079b da 53               ORAB MASK
+0842 079d 96 56               LDAA ASAVE
+0843 079f 27 05               BEQ PUTIN4
+0844 07a1 59                 PUTIN3 ROLB
+0845 07a2 59                  ROLB
+0846 07a3 4a                  DECA
+0847 07a4 26 fb               BNE PUTIN3
+0848 07a6 e7 00              PUTIN4 STAB 0,X
+0849 07a8 7a 00 30            DEC COUNT
+0850 07ab 26 cd               BNE PUTINM
+0851 07ad 96 53               LDAA MASK
+0852 07af 81 03               CMPA #3
+0853 07b1 26 0e               BNE PUTIN6
+0854 07b3 d6 5a               LDAB TSAVE1
+0855 07b5 0c                  CLC
+0856 07b6 56                  RORB
+0857 07b7 96 56               LDAA ASAVE
+0858 07b9 24 02               BCC PUTIN5
+0859 07bb 8b 04               ADDA #4
+0860 07bd 97 23              PUTIN5 STAA BASESX
+0861 07bf d7 24               STAB BASESY
+0862 07c1 39                 PUTIN6 RTS
+
+FIXXRGはご指摘のように修正
+0440                         *
+0441                         * ADD THE A-REG TO THE INDEX REGISTER (WITH CARRY)
+0442                         *
+0443 046d df 31              FIXXRG STX  TEMP     * 046D: DF 31
+0444 046f 9b 32                     ADDA TEMP+1   * 046F: 9B 32   A = A + ローバイト
+0445 0471 97 32                     STAA TEMP+1   * 0471: 97 32   ローバイト更新
+0446 0473 4f                        CLRA          * A = 0
+0447 0474 99 31                     ADCA TEMP     * A = 0 + ハイバイト + キャリー(C)
+0448 0476 97 31                     STAA TEMP     * ハイバイト更新 ($00 -> $01 に繰り上がる)
+0449 0478 de 31                     LDX  TEMP     * 0473: DE 31   正しく $0100?$010B が X に入る！
+0450 047a 39                        RTS           * 0475: 39
+
+以下、操作のログです。
+*M 1F48
+*1F48 00  02
+*1F49 00  00
+*1F4A 00  
+*M 010C
+*010C FE  12
+*010D FE  34
+*010E FE  56
+*010F 00  78
+*0110 FE  
+*G 
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): S
+STARBASE IN QUADRANT: 6-3
+ENTER YOUR 3 LETTER ABORT PASSWORD: AAA
+
+IT IS STARDATE 7145.0
+THE KLINGONS NUMBER 26
+YOUR TIME LIMIT (IN STARDATES) = 43
+YOU ARE IN QUADRANT 8-6
+AND SECTOR 2-5
+
+COMMAND? SR
+
+. . . . * . . .   STARDATE: 7145.0
+. . * . E . . .   CONDITION: GREEN
+. . . . . . . .   QUADRANT: 8-6
+. . . . . . . .   SECTOR:   2-5
+. . . . . . . .   ENERGY: 3000
+. . . . . . . .   KLINGONS: 26
+. . . . . . . .   SHIELDS: 3000 DOWN
+. . . . . . . .   TORPEDOS: 15
+
+COMMAND? LR
+SCAN FOR QUADRANT 8-6
+0011 0040 0070 
+0001 0050 0071 
+0000 0000 0000 
+
+
+COMMAND? EN
+WHAT COURSE, SIR? (0-7): 2  
+WHAT WARP FACTOR, SIR: 1
+63 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? SR
+
+* . * . . . * .   STARDATE: 7145.7
+* . . . . . . .   CONDITION: RED!!!
+. . . . . . . .   QUADRANT: 8-7
+. . . . . . . .   SECTOR:   5-1
+E . . . . . . .   ENERGY: 2904
+. . . . . . . .   KLINGONS: 26
+. . . . . . . .   SHIELDS: 3000 DOWN
+. . . . . . . .   TORPEDOS: 15
+113 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? LR
+SCAN FOR QUADRANT 8-7
+0040 0070 0030 
+0050 0071 0050 
+0000 0000 0000 
+
+64 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? EN
+WHAT COURSE, SIR? (0-7): 7  
+WHAT WARP FACTOR, SIR: 1
+
+COMMAND? SR
+
+. . . . * . . .   STARDATE: 7146.3
+. . . * . . . *   CONDITION: GREEN
+. . . . . . . .   QUADRANT: 7-6
+. . . . . . . .   SECTOR:   8-5
+. . . . . . . .   ENERGY: 2697
+. . . . . . . .   KLINGONS: 26
+. . . . . . . .   SHIELDS: 3000 DOWN
+. . . . E . . .   TORPEDOS: 15
+
+COMMAND? LR
+SCAN FOR QUADRANT 7-6
+0051 0062 0040 
+0011 0040 0070 
+0001 0050 0071 
+
+
+COMMAND? EN
+WHAT COURSE, SIR? (0-7): 6  
+WHAT WARP FACTOR, SIR: 1
+76 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? LR
+SCAN FOR QUADRANT 7-5
+0020 0051 0062 
+0060 0011 0040 
+0000 0001 0050 
+
+
+COMMAND? SR
+
+. . . . . . . .   STARDATE: 7146.9
+. . . . . . . .   CONDITION: RED!!!
+. . . . . . . .   QUADRANT: 7-5
+. . . . . E . .   SECTOR:   4-6
+. . . . . . . .   ENERGY: 2591
+. . . . . . . .   KLINGONS: 26
+. . . . . . . .   SHIELDS: 3000 DOWN
+. . . . . . . .   TORPEDOS: 15
+111 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? 
+
+私もFIXXRGの修正でビンゴだと思ったのですが。
+
+
+SRコマンドの解析の前に以下を確認してください。
+
+・LRコマンドの仕様について
+1000の位　super nova
+100の位　star base
+10の位　star
+1の位　klingon
+
+・以下は07c1 39 ---> 3F(SWI) に書き換えて、MikBUGに戻し、
+0092 007c                    QUDMAP RMB 64
+0093 00bc                    COMMAP RMB 64 MUST FOLLOW QUDMAP IMMEDIATELY
+0094 00fc                    SECMAP RMB 16 PACKED SECTOR (64*2 BITS) 00=., 01=*, 10=K, 11=B
+
+0045 0047                    CURQUX RMB 1
+0046 0048                    CURQUY RMB 1
+0047 0049                    CURSCX RMB 1
+0048 004a                    CURSCY RMB 1
+を表示させたログです。QUDMAPとSECMAPに矛盾がないか確認してください。
+
+*M 1F48
+*1F48 02  02
+*1F49 00  00
+*1F4A 00  
+*M 010C
+*010C D6  12
+*010D 36  34
+*010E 60  56
+*010F 01  78
+*0110 00  
+*M 07C1
+*07C1 39  3F
+*07C2 7F  
+*G 
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): SC9 05 01 0005 07C1 1EF4 
+*M 007C
+*007C 08 
+*007D 00 
+*007E 29 
+*007F 39 
+*0080 10 
+*0081 39 
+*0082 31 
+*0083 28 
+*0084 30 
+*0085 10 
+*0086 31 
+*0087 10 
+*0088 20 
+*0089 29 
+*008A 38 
+*008B 30 
+*008C 00 
+*008D 09 
+*008E 10 
+*008F 20 
+*0090 11 
+*0091 58 
+*0092 00 
+*0093 21 
+*0094 10 
+*0095 20 
+*0096 19 
+*0097 08 
+*0098 31 
+*0099 11 
+*009A 38 
+*009B 31 
+*009C 10 
+*009D 10 
+*009E 08 
+*009F 38 
+*00A0 09 
+*00A1 20 
+*00A2 18 
+*00A3 20 
+*00A4 30 
+*00A5 18 
+*00A6 28 
+*00A7 10 
+*00A8 29 
+*00A9 32 
+*00AA 20 
+*00AB 22 
+*00AC 18 
+*00AD 0B 
+*00AE 20 
+*00AF 30 
+*00B0 09 
+*00B1 20 
+*00B2 38 
+*00B3 18 
+*00B4 11 
+*00B5 08 
+*00B6 30 
+*00B7 00 
+*00B8 01 
+*00B9 28 
+*00BA 39 
+*00BB 28 
+*00BC FF 
+*00BD FF 
+*00BE FF 
+*00BF FF 
+*00C0 FF 
+*00C1 FF 
+*00C2 FF 
+*00C3 FF 
+*00C4 FF 
+*00C5 FF 
+*00C6 FF 
+*00C7 FF 
+*00C8 FF 
+*00C9 FF 
+*00CA FF 
+*00CB FF 
+*00CC FF 
+*00CD FF 
+*00CE FF 
+*00CF FF 
+*00D0 FF 
+*00D1 FF 
+*00D2 FF 
+*00D3 FF 
+*00D4 FF 
+*00D5 FF 
+*00D6 FF 
+*00D7 FF 
+*00D8 FF 
+*00D9 FF 
+*00DA FF 
+*00DB FF 
+*00DC FF 
+*00DD FF 
+*00DE FF 
+*00DF FF 
+*00E0 FF 
+*00E1 FF 
+*00E2 FF 
+*00E3 FF 
+*00E4 FF 
+*00E5 FF 
+*00E6 FF 
+*00E7 FF 
+*00E8 FF 
+*00E9 FF 
+*00EA FF 
+*00EB FF 
+*00EC FF 
+*00ED FF 
+*00EE FF 
+*00EF FF 
+*00F0 FF 
+*00F1 FF 
+*00F2 FF 
+*00F3 FF 
+*00F4 FF 
+*00F5 FF 
+*00F6 FF 
+*00F7 FF 
+*00F8 FF 
+*00F9 FF 
+*00FA FF 
+*00FB FF 
+*00FC 10 
+*00FD 01 
+*00FE 10 
+*00FF 00 
+*0100 00 
+*0101 00 
+*0102 00 
+*0103 00 
+*0104 00 
+*0105 00 
+*0106 00 
+*0107 00 
+*0108 00 
+*0109 00 
+*010A 00 
+*010B 00  
+*
+QUDMAPとSECMAPに矛盾がないか確認してください。
+
+
+
+PUTINMの参照元はリスティングに以下の通り表示されています。
+PUTINM     077a *0825 0770 0780 0788 0840 0850 
+この前後のリスティングは以下の通りです。
+0727                         *
+0728                         * SETUP SECTOR MAP
+0729                         *
+0730 06cd 7f 00 26           SETUPS CLR SECKLN
+0731 06d0 ce 00 fc            LDX #SECMAP
+0732 06d3 c6 10               LDAB #16
+0733 06d5 4f                  CLRA
+0734 06d6 a7 00              SETPS1 STAA 0,X
+0735 06d8 08                  INX
+0736 06d9 5a                  DECB
+0737 06da 26 fa               BNE SETPS1
+0738 06dc ce 00 7c            LDX #QUDMAP
+0739 06df 96 47               LDAA CURQUX
+0740 06e1 d6 48               LDAB CURQUY
+0741 06e3 97 56              STPSEX STAA ASAVE
+0742 06e5 5d                  TSTB
+0743 06e6 27 09               BEQ SETPS4
+0744 06e8 86 08              SETPS2 LDAA #8
+0745 06ea 08                 SETPS3 INX
+0746 06eb 4a                  DECA
+0747 06ec 26 fc               BNE SETPS3
+0748 06ee 5a                  DECB
+0749 06ef 26 f7               BNE SETPS2
+0750 06f1 96 56              SETPS4 LDAA ASAVE
+0751 06f3 27 04               BEQ SETPS6
+0752 06f5 08                 SETPS5 INX
+0753 06f6 4a                  DECA
+0754 06f7 26 fc               BNE SETPS5
+0755 06f9 7d 00 20           SETPS6 TST STPSFL
+0756 06fc 27 04               BEQ STPSNX
+0757 06fe 7f 00 20            CLR STPSFL
+0758 0701 39                  RTS
+0759                         *
+0760 0702 df 73              STPSNX STX QUDPTR
+0761 0704 e6 00               LDAB 0,X
+0762 0706 d7 52               STAB SECINF
+0763 0708 27 36               BEQ SETP10
+0764 070a c4 07               ANDB #7
+0765 070c 27 0a               BEQ SETPS7
+0766 070e d7 30               STAB COUNT
+0767 0710 d7 26               STAB SECKLN
+0768 0712 86 02               LDAA #2
+0769 0714 97 53               STAA MASK
+0770 0716 8d 62               BSR PUTINM
+0771 0718 d6 52              SETPS7 LDAB SECINF
+0772 071a c4 38               ANDB #$38
+0773 071c 27 0b               BEQ SETPS8
+0774 071e 54                  LSRB
+0775 071f 54                  LSRB
+0776 0720 54                  LSRB
+0777 0721 d7 30               STAB COUNT
+0778 0723 86 01               LDAA #1
+0779 0725 97 53               STAA MASK
+0780 0727 8d 51               BSR PUTINM
+0781 0729 d6 52              SETPS8 LDAB SECINF
+0782 072b c5 40               BITB #$40
+0783 072d 27 0a               BEQ SETPS9
+0784 072f 86 01               LDAA #1
+0785 0731 97 30               STAA COUNT
+0786 0733 86 03               LDAA #3
+0787 0735 97 53               STAA MASK
+0788 0737 8d 41               BSR PUTINM
+0789 0739 d6 52              SETPS9 LDAB SECINF
+0790 073b 2a 03               BPL SETP10
+0791 073d 7c 00 6f            INC SUPFLG
+0792 0740 bd 02 7e           SETP10 JSR RANDOM
+0793 0743 84 07               ANDA #7
+0794 0745 97 4b               STAA TRIALX
+0795 0747 bd 02 7e            JSR RANDOM
+0796 074a 84 07               ANDA #7
+0797 074c 97 4c               STAA TRIALY
+0798 074e bd 07 c2            JSR CHKPOS
+0799 0751 7d 00 4d            TST FLAG
+0800 0754 26 ea               BNE SETP10
+0801 0756 96 4b               LDAA TRIALX
+0802 0758 97 49               STAA CURSCX
+0803 075a 96 4c               LDAA TRIALY
+0804 075c 97 4a               STAA CURSCY
+0805                         *
+0806                         * COMPUTE LOCAL KLINGON ENERGY
+0807                         *
+0808 075e d6 26              CSCKEN LDAB SECKLN
+
+
+
+PUTINMルーチンのなかで、MASKのアドレスは定数53として定義されています。
+IXなどで動的に指定している様子はありません。
+ゼロページおよびSTUFのリスティングは以下の通りです。
+0010                         *
+0011                         * STORAGE AREAS
+0012                         *
+0013 0020                     ORG $20
+0014 0020                    STPSFL RMB 1
+0015 0021                    BASEX RMB 1
+0016 0022                    BASEY RMB 1
+0017 0023                    BASESX RMB 1
+0018 0024                    BASESY RMB 1
+0019 0025                    GLMFLG RMB 1
+0020 0026                    SECKLN RMB 1
+0021 0027                    FLAGC RMB 1
+0022 0028                    TIMDEC RMB 1
+0023 0029                    STCFLG RMB 1
+0024 002a                    SQFLG RMB 1
+0025 002b                    PNTFLG RMB 1
+0026 002c                    COURSE RMB 1
+0027 002d                    WARP RMB 1
+0028 002e                    FINCX RMB 1
+0029 002f                    FINCY RMB 1
+0030 0030                    COUNT RMB 1
+0031 0031                    TEMP RMB 2
+0032 0033                    TEMP2 RMB 2
+0033 0035                    XTEMP RMB 2
+0034 0037                    TIME0 RMB 2
+0035 0039                    GAMTIM RMB 1
+0036 003a                    TIMUSE RMB 2
+0037 003c                    SHENGY RMB 2
+0038 003e                    KLNENG RMB 2
+0039 0040                    PHSENG RMB 2
+0040 0042                    TOPFLG RMB 1
+0041 0043                    BOTFLG RMB 1
+0042 0044                    LSDFLG RMB 1
+0043 0045                    RSDFLG RMB 1
+0044 0046                    PHOTON RMB 1
+0045 0047                    CURQUX RMB 1
+0046 0048                    CURQUY RMB 1
+0047 0049                    CURSCX RMB 1
+0048 004a                    CURSCY RMB 1
+0049 004b                    TRIALX RMB 1
+0050 004c                    TRIALY RMB 1
+0051 004d                    FLAG RMB 1
+0052 004e                    CNDFLG RMB 1
+0053 004f                    SCANX RMB 1
+0054 0050                    SCANY RMB 1
+0055 0051                    COUNT1 RMB 1
+0056 0052                    SECINF RMB 1
+0057 0053                    MASK RMB 1
+0058 0054                    KLNGCT RMB 1
+0059 0055                    LENGTH RMB 1
+0060 0056                    ASAVE RMB 1
+0061 0057                    SHIELD RMB 1
+0062 0058                    ENERGY RMB 2
+0063 005a                    TSAVE1 RMB 1
+0064 005b                    HITKLS RMB 1
+0065 005c                    HITSTR RMB 1
+0066 005d                    HITBAS RMB 1
+0067 005e                    TEMP3 RMB 2
+0068 0060                    GALCNT RMB 1
+0069 0061                    DAMENG RMB 1
+0070 0062                    DAMSRS RMB 1
+0071 0063                    DAMLRS RMB 1
+0072 0064                    DAMPHS RMB 1
+0073 0065                    DAMPHT RMB 1
+0074 0066                    DAMSHL RMB 1
+0075 0067                    DAMTEL RMB 1
+0076 0068                    DAMTRB RMB 1
+0077 0069                    DAMCOM RMB 1
+0078 006a                    PCOUNT RMB 1 TORP SPREAD COUNT
+0079 006b                    PTZFLG RMB 1 NO MORE TORP FLAG
+0080 006c                    GAMEND RMB 1
+0081 006d                    AUTOSR RMB 1
+0082 006e                    AUTOLR RMB 1
+0083 006f                    SUPFLG RMB 1
+0084 0070                    TELFLG RMB 1
+0085 0071                    ATKENG RMB 2
+0086 0073                    QUDPTR RMB 2 POINTS TO CURR LOC IN QUDMAP
+0087 0075                    PASWRD RMB 3
+0088 0078                    PHTFLG RMB 1
+0089 0079                    SHUTCR RMB 1
+0090 007a                    SHUTLX RMB 1
+0091 007b                    SHUTLY RMB 1
+0092 007c                    QUDMAP RMB 64
+0093 00bc                    COMMAP RMB 64 MUST FOLLOW QUDMAP IMMEDIATELY
+0094 00fc                    SECMAP RMB 16 PACKED SECTOR (64*2 BITS) 00=., 01=*, 10=K, 11=B
+0095 010c                    STUF RMB 4 SEED FOR RANDOM FUNCTION
+
+それぞれ以下の通りです。
+0835 0792 56                 PUTIN1 RORB
+0836 0793 56                  RORB
+0837 0794 4a                  DECA
+0838 0795 26 fb               BNE PUTIN1
+
+0844 07a1 59                 PUTIN3 ROLB
+0845 07a2 59                  ROLB
+0846 07a3 4a                  DECA
+0847 07a4 26 fb               BNE PUTIN3
+
+RORBとROLBをそれぞれ何に変更すればよいですか。
+
+
+
+修正後のプログラムを使って以下を表示させた結果です。
+QUDMAPとSECMAPが整合しているか確認してください。
+0092 007c                    QUDMAP RMB 64
+0093 00bc                    COMMAP RMB 64 MUST FOLLOW QUDMAP IMMEDIATELY
+0094 00fc                    SECMAP RMB 16 PACKED SECTOR (64*2 BITS) 00=., 01=*, 10=K, 11=B
+
+ここから結果です。
+*M 1F48
+*1F48 53  02
+*1F49 00  00
+*1F4A 65  
+*M 010C
+*010C 58  12
+*010D 58  34
+*010E 58  56
+*010F 78  78
+*0110 FE  
+*M 07C1
+*07C1 39  3F
+*07C2 7F  
+*G 
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): SC9 54 01 0000 07C1 1EF4 
+*M 007C
+*007C 08 
+*007D 00 
+*007E 29 
+*007F 39 
+*0080 10 
+*0081 39 
+*0082 31 
+*0083 28 
+*0084 30 
+*0085 10 
+*0086 31 
+*0087 10 
+*0088 20 
+*0089 29 
+*008A 38 
+*008B 30 
+*008C 00 
+*008D 09 
+*008E 10 
+*008F 20 
+*0090 11 
+*0091 58 
+*0092 00 
+*0093 21 
+*0094 10 
+*0095 20 
+*0096 19 
+*0097 08 
+*0098 31 
+*0099 11 
+*009A 38 
+*009B 31 
+*009C 10 
+*009D 10 
+*009E 08 
+*009F 38 
+*00A0 09 
+*00A1 20 
+*00A2 18 
+*00A3 20 
+*00A4 30 
+*00A5 18 
+*00A6 28 
+*00A7 10 
+*00A8 29 
+*00A9 32 
+*00AA 20 
+*00AB 22 
+*00AC 18 
+*00AD 0B 
+*00AE 20 
+*00AF 30 
+*00B0 09 
+*00B1 20 
+*00B2 38 
+*00B3 18 
+*00B4 11 
+*00B5 08 
+*00B6 30 
+*00B7 00 
+*00B8 01 
+*00B9 28 
+*00BA 39 
+*00BB 28 
+*00BC FF 
+*00BD FF 
+*00BE FF 
+*00BF FF 
+*00C0 FF 
+*00C1 FF 
+*00C2 FF 
+*00C3 FF 
+*00C4 FF 
+*00C5 FF 
+*00C6 FF 
+*00C7 FF 
+*00C8 FF 
+*00C9 FF 
+*00CA FF 
+*00CB FF 
+*00CC FF 
+*00CD FF 
+*00CE FF 
+*00CF FF 
+*00D0 FF 
+*00D1 FF 
+*00D2 FF 
+*00D3 FF 
+*00D4 FF 
+*00D5 FF 
+*00D6 FF 
+*00D7 FF 
+*00D8 FF 
+*00D9 FF 
+*00DA FF 
+*00DB FF 
+*00DC FF 
+*00DD FF 
+*00DE FF 
+*00DF FF 
+*00E0 FF 
+*00E1 FF 
+*00E2 FF 
+*00E3 FF 
+*00E4 FF 
+*00E5 FF 
+*00E6 FF 
+*00E7 FF 
+*00E8 FF 
+*00E9 FF 
+*00EA FF 
+*00EB FF 
+*00EC FF 
+*00ED FF 
+*00EE FF 
+*00EF FF 
+*00F0 FF 
+*00F1 FF 
+*00F2 FF 
+*00F3 FF 
+*00F4 FF 
+*00F5 FF 
+*00F6 FF 
+*00F7 FF 
+*00F8 FF 
+*00F9 FF 
+*00FA FF 
+*00FB FF 
+*00FC 00 
+*00FD 01 
+*00FE 10 
+*00FF 00 
+*0100 00 
+*0101 00 
+*0102 00 
+*0103 00 
+*0104 00 
+*0105 00 
+*0106 00 
+*0107 00 
+*0108 00 
+*0109 00 
+*010A 00 
+*010B 00 
+*010C 51 
+*010D 34 
+*010E 52 
+*010F 5F 
+*0110 FE  
+ 
+*M 0047
+*0047 05 
+*0048 07 
+*0049 00 
+*004A 00  
+ 
+*
+
+
+以下、実行結果です。
+もういちど、乱数のシード(0095 010c                    STUF RMB 4 SEED FOR RANDOM FUNCTION)を
+いろいろ変えて、QUDMAPとSECMAPの整合を見てみたいと思います。
+
+*M 1F48
+*1F48 00  02
+*1F49 00  00
+*1F4A 00  
+*M 07C1
+*07C1 39  
+*M 010C
+*010C FE  12
+*010D FE  34
+*010E FE  56
+*010F 00  78
+*0110 00  
+*G 
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): S
+STARBASE IN QUADRANT: 6-3
+ENTER YOUR 3 LETTER ABORT PASSWORD: AAA
+
+IT IS STARDATE 7145.0
+THE KLINGONS NUMBER 26
+YOUR TIME LIMIT (IN STARDATES) = 43
+YOU ARE IN QUADRANT 8-6
+AND SECTOR 8-4
+
+COMMAND? LR
+SCAN FOR QUADRANT 8-6
+0011 0040 0070 
+0001 0050 0071 
+0000 0000 0000 
+
+
+COMMAND? SR
+
+. . . . * . . .   STARDATE: 7145.0
+. . * . . . . .   CONDITION: GREEN
+. . . . . . . .   QUADRANT: 8-6
+. . . . . . . .   SECTOR:   8-4
+. . . . . . . .   ENERGY: 3000
+. . . . . . . .   KLINGONS: 26
+. . . . . . . .   SHIELDS: 3000 DOWN
+. . . E . . . .   TORPEDOS: 15
+
+COMMAND? EN
+WHAT COURSE, SIR? (0-7): 7  
+WHAT WARP FACTOR, SIR: 1
+WE'VE HIT A SPACE STORM - SHIELDS DAMAGED!
+THE SHIELDS ARE DOWN, SIR
+88 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? SR
+
+* . . . . . . .   STARDATE: 7145.7
+. . . . . E . .   CONDITION: RED!!!
+. . . . . . . .   QUADRANT: 7-5
+. . . . . . . .   SECTOR:   2-6
+. . . . . . . .   ENERGY: 2879
+. . . . . . . .   KLINGONS: 26
+. . . . . . . .   SHIELDS: 3000 DOWN
+. . . . . . . .   TORPEDOS: 15
+
+COMMAND? LR
+SCAN FOR QUADRANT 7-5
+0020 0051 0062 
+0060 0011 0040 
+0000 0001 0050 
+
+83 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? EN
+WHAT COURSE, SIR? (0-7): 0  
+WHAT WARP FACTOR, SIR: 1
+64 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? SR
+
+. * . . . . . *   STARDATE: 7146.4
+. . . . . . * .   CONDITION: RED!!!
+. . . . . . . .   QUADRANT: 6-5
+. . . . . . . .   SECTOR:   6-7
+. . . . . . . .   ENERGY: 2699
+. . . . . . E .   KLINGONS: 26
+. . . . . . . .   SHIELDS: 3000 DOWN
+. . . . . . . .   TORPEDOS: 15
+56 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? LR
+SCAN FOR QUADRANT 6-5
+0070 0011 0040 
+0020 0051 0062 
+0060 0011 0040 
+
+109 UNIT HIT ON THE ENTERPRISE
+
+COMMAND? 
+
+
+
+SRコマンドのリスティングです。
+0596                         *
+0597                         * SHORT RANGE SCAN
+0598                         *
+0599 05aa 7d 00 62           SRSCAN TST DAMSRS
+0600 05ad 27 0f               BEQ SSCAN1
+0601 05af 7d 00 79            TST SHUTCR
+0602 05b2 26 04               BNE SSCAN0
+0603 05b4 bd 0e 33            JSR RPTDAM
+0604 05b7 39                  RTS
+0605 05b8 ce 1a 61           SSCAN0 LDX #SCBKUP
+0606 05bb bd 02 5c            JSR PSTRNG
+0607 05be bd 02 52           SSCAN1 JSR PCRLF
+0608 05c1 7f 00 50            CLR SCANY
+0609 05c4 96 4e               LDAA CNDFLG
+0610 05c6 81 02               CMPA #2
+0611 05c8 26 03               BNE SSCAN2
+0612 05ca bd 03 7f            JSR REFUEL
+0613 05cd ce 00 fc           SSCAN2 LDX #SECMAP
+0614 05d0 df 33               STX TEMP2
+0615 05d2 bd 06 76            JSR DOSCAN
+0616 05d5 ce 11 9b            LDX #SDATE
+0617 05d8 bd 02 4b            JSR PDATA1
+0618 05db bd 04 18            JSR OUTDAT
+0619 05de bd 06 76            JSR DOSCAN
+0620 05e1 ce 11 a8            LDX #CNDTNS
+0621 05e4 bd 02 4b            JSR PDATA1
+0622 05e7 96 4e               LDAA CNDFLG
+0623 05e9 27 1a               BEQ SRSCN1
+0624 05eb 81 01               CMPA #1
+0625 05ed 27 11               BEQ SRSCN0
+0626 05ef 81 03               CMPA #3
+0627 05f1 27 05               BEQ OUTCN1
+0628 05f3 ce 0f ca            LDX #DOCKED
+0629 05f6 20 03               BRA OUTCND
+0630 05f8 ce 11 b6           OUTCN1 LDX #YELLOW
+0631 05fb bd 02 4b           OUTCND JSR PDATA1
+0632 05fe 20 0a               BRA SRSCN2
+0633                         *
+0634 0600 ce 11 be           SRSCN0 LDX #RED
+0635 0603 20 f6               BRA OUTCND
+0636                         *
+0637 0605 ce 11 c5           SRSCN1 LDX #GREEN
+0638 0608 20 f1               BRA OUTCND
+0639                         *
+0640 060a 8d 6a              SRSCN2 BSR DOSCAN
+0641 060c ce 11 cb            LDX #QUADP
+0642 060f bd 02 4b            JSR PDATA1
+0643 0612 bd 04 51            JSR OUTQUD
+0644 0615 8d 5f               BSR DOSCAN
+0645 0617 ce 11 d8            LDX #SECP
+0646 061a bd 02 4b            JSR PDATA1
+0647 061d bd 04 5c            JSR OUTSEC
+0648 0620 8d 54               BSR DOSCAN
+0649 0622 ce 11 e5            LDX #ENGSTR
+0650 0625 bd 02 4b            JSR PDATA1
+0651 0628 de 58               LDX ENERGY
+0652 062a df 31               STX TEMP
+0653 062c bd 05 4b            JSR OUTBCD
+0654 062f 8d 45               BSR DOSCAN
+0655 0631 ce 11 f0            LDX #KLSTR
+0656 0634 bd 02 4b            JSR PDATA1
+0657 0637 bd 04 2a            JSR OUTKLN
+0658 063a 8d 3a               BSR DOSCAN
+0659 063c ce 11 fd            LDX #SHSTR
+0660 063f bd 02 4b            JSR PDATA1
+0661 0642 de 3c               LDX SHENGY
+0662 0644 df 31               STX TEMP
+0663 0646 bd 05 4b            JSR OUTBCD
+0664 0649 7d 00 57            TST SHIELD
+0665 064c 27 05               BEQ SRSCN4
+0666 064e ce 0f af            LDX #UPSCAS
+0667 0651 20 03               BRA SRSCN5
+0668                         *
+0669 0653 ce 0f d1           SRSCN4 LDX #DNSCAS
+0670 0656 bd 02 4b           SRSCN5 JSR PDATA1
+0671 0659 8d 1b               BSR DOSCAN
+0672 065b ce 12 09            LDX #TRPSTR
+0673 065e bd 02 4b            JSR PDATA1
+0674 0661 7f 00 31            CLR TEMP
+0675 0664 96 46               LDAA PHOTON
+0676 0666 8b 00               ADDA #0
+0677 0668 19                  DAA
+0678 0669 97 32               STAA TEMP+1
+0679 066b bd 05 4b            JSR OUTBCD
+0680 066e de 73               LDX QUDPTR UPDATE COMPUTER MAP
+0681 0670 a6 00               LDAA 0,X
+0682 0672 bd 0b 7e            JSR UPDCMP
+0683 0675 39                  RTS
+0684                         *
+0685                         * OUTPUT 1 SHORT RANGE SCAN LINE
+0686                         *
+0687 0676 bd 02 52           DOSCAN JSR PCRLF
+0688 0679 86 02               LDAA #2
+0689 067b 97 30               STAA COUNT
+0690 067d 7f 00 4f            CLR SCANX
+0691 0680 86 04              DOSCN LDAA #4
+0692 0682 97 51               STAA COUNT1
+0693 0684 de 33               LDX TEMP2
+0694 0686 a6 00               LDAA 0,X
+0695 0688 97 56              DOSCN0 STAA ASAVE
+0696 068a 96 4a               LDAA CURSCY
+0697 068c 91 50               CMPA SCANY IS IT Y-LOC OF ENTERPRISE?
+0698 068e 26 0d               BNE CHK0
+0699 0690 96 49               LDAA CURSCX
+0700 0692 91 4f               CMPA SCANX
+0701 0694 26 07               BNE CHK0
+0702 0696 86 45               LDAA #'E
+0703 0698 bd 0f 49            JSR OUTCH
+0704 069b 20 0f               BRA GOAHD
+0705 069d 96 56              CHK0 LDAA ASAVE
+0706 069f ce 02 16           DOSCN1 LDX #CHRTBL
+0707 06a2 84 03               ANDA #3
+0708 06a4 bd 04 6d            JSR FIXXRG
+0709 06a7 a6 00               LDAA 0,X
+0710 06a9 bd 0f 49            JSR OUTCH
+0711 06ac bd 02 79           GOAHD JSR OUTS
+0712 06af de 33               LDX TEMP2
+0713 06b1 7c 00 4f            INC SCANX
+0714 06b4 7a 00 51            DEC COUNT1
+0715 06b7 27 06               BEQ DOSCN2
+0716 06b9 96 56               LDAA ASAVE
+0717 06bb 44                  LSRA
+0718 06bc 44                  LSRA
+0719 06bd 20 c9               BRA DOSCN0
+0720 06bf 08                 DOSCN2 INX
+0721 06c0 df 33               STX TEMP2
+0722 06c2 a6 00               LDAA 0,X
+0723 06c4 7a 00 30            DEC COUNT
+0724 06c7 26 b7               BNE DOSCN
+0725 06c9 7c 00 50            INC SCANY
+0726 06cc 39                  RTS
+
+
+修正後の実行ログです。
+LRの結果も正しくなさそうです。
+スーパーノバがあるセクターにエンタープライズが入るとゲームオーバーになります。
+そもそもスーパーノバが多すぎます。
+*M 1F48
+*1F48 00  02
+*1F49 00  00
+*1F4A 00  
+*M 010C
+*010C 00  12
+*010D 00  34
+*010E 00  56
+*010F EF  78
+*0110 79  
+*G 
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): S
+STARBASE IN QUADRANT: 6-3
+ENTER YOUR 3 LETTER ABORT PASSWORD: AAA
+
+IT IS STARDATE 7145.0
+THE KLINGONS NUMBER 26
+YOUR TIME LIMIT (IN STARDATES) = 43
+YOU ARE IN QUADRANT 8-6
+AND SECTOR 2-5
+
+COMMAND? SR
+
+. . . . * . . .   STARDATE: 7145.0
+. . * . E . . .   CONDITION: GREEN
+. . . . . . * .   QUADRANT: 8-6
+. . . . . . . .   SECTOR:   2-5
+. . . . . . . .   ENERGY: 3000
+* . . . . . . .   KLINGONS: 26
+. . . . . . . .   SHIELDS: 3000 DOWN
+. . . . . . * .   TORPEDOS: 15
+
+COMMAND? LR
+SCAN FOR QUADRANT 8-6
+0156 0156 0156 
+1046 1046 1046 
+0000 0000 0000 
+
+
+COMMAND? EN
+WHAT COURSE, SIR? (0-7): 1  
+WHAT WARP FACTOR, SIR: 1
+
+COMMAND? SR
+
+* . . . . . . .   STARDATE: 7145.6
+* . . . . E . .   CONDITION: GREEN
+. . . . . * . .   QUADRANT: 7-7
+. * . . . . . .   SECTOR:   2-6
+. . . . . . . .   ENERGY: 2970
+. . . . . . . .   KLINGONS: 26
+. . * . . * . .   SHIELDS: 3000 DOWN
+. . . . . . . .   TORPEDOS: 15
+
+COMMAND? LR
+SCAN FOR QUADRANT 7-7
+0000 0000 1110 
+0156 0156 0171 
+1046 1046 0005 
+
+
+COMMAND? 
+
+FIXXRGのリスティングを再掲します。
+修正するまでもなく、すでに指示の通りであったことがわかります。
+0440                         *
+0441                         * ADD THE A-REG TO THE INDEX REGISTER (WITH CARRY)
+0442                         *
+0443 046d df 31              FIXXRG STX  TEMP     * DF 31
+0444 046f 0c                        CLC           * 0C       ★呼出前のゴミキャリーをクリア！
+0445 0470 9b 32                     ADDA TEMP+1   * 9B 32    ローバイト加算
+0446 0472 97 32                     STAA TEMP+1   * 97 32
+0447 0474 24 03                     BCC  NO_CY    * 24 02
+0448 0476 7c 00 31                  INC  TEMP     * 7C 00 31 ハイバイト繰り上がり
+0449 0479 de 31              NO_CY  LDX  TEMP     * DE 31
+0450 047b 39                        RTS           * 39
+
+
+
+「$FF（255）をそのまま出力すると 0255 になるはずですが、...」
+　いいえ、上位からスーパーノバ:1bit、スターベース:1bit、スター:3bit、クリンゴン:3bitなので
+　0255ではなく、1177になります。
+セッションが長くなり、お互いに今までの経過を把握するのが困難になってきました。
+私は、一旦セッションを終了して、有効なデバッグ方法(いいデバッガプログラムがないか探すなど)を検討したいと思います。

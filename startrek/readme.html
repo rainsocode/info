@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RainSoCode</title>
+  <link rel="icon" href="./RainSoCode.png" type="image/png">
+  <style>
+    /* PC（デフォルト）のサイズ */
+    body {
+      font-size: 16px;
+      line-height: 1.7;
+    }
+    h1 {
+      font-size: 32px;
+    }
+    h3 {
+      font-size: 20px;
+    }
+
+    /* スマートフォン（幅768px以下）のサイズ */
+    @media (max-width: 768px) {
+      body {
+        font-size: 18px;
+      }
+      h1 {
+        font-size: 26px;
+      }
+      h3 {
+        font-size: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+<h1>Star Trek on SBC6800</h1>
+アセンブラで書かれた、8kBのRAMで動作してくれるSTARTREKです。<br>
+プログラムと遊び方は<br>
+<a href="https://www.waveguide.se/?article=some-6800-programs">
+https://www.waveguide.se/?article=some-6800-programs</a> の<br>
+Star Trek 1.2の項に掲出されています。上記URLからアセンブラのソースをダウンロードできます。<br>
+SBC6800で動作させるにはいくつか変更が必要でした。 2.修正など を参照してください。<br>
+
+<h3>1. 動かし方</h3>
+ターミナルソフトで MikBUGを動かしておいて、修正済みのマシンコードのプログラム startrek.s19 をコピペします。<br>
+<pre style="font-size: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;">
+*L 
+S90E1AC0533F2028592D4E293A2004E24F52204C4F4E472052414E47452053454E534F529F  <font color="green"><- startrek.s19をコピペします</font>
+*0 
+*3 
+*0 
+*0 
+*0 
+*0 
+*F 
+*C 
+ </pre>
+次に 1F48 にスタートアドレスである 0100 をセットして、Gコマンドでジャンプします。
+ <pre style="font-size: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;">
+*M  
+*M 1F48
+*1F48 64  01
+*1F49 76  00
+*1F4A 00  
+*G 
+
+- - - -   S T A R   T R E K   - - - -      VERSION 1.2
+SHORT OR LONG GAME? (S-L): 
+STARBASE IN QUADRANT: 6-5
+ENTER YOUR 3 LETTER ABORT PASSWORD: 
+</pre>
+ゲームのマニュアルは manual.txt を参照してください。
+
+
+<h3>2. 修正など</h3>
+そのままではいろいろ問題があって、いろいろ変えてみたけど、結局以下のようにしました。<br>
+アセンブルはThe IBM PC 6800/01/04/05/09/11 cross assemblersで行いました。<br>
+<p>
+まず、入出力ルーチンのアドレスをMikBUG用に修正。<br>
+
+・OUTCH EQU $E1D1<br>
+　INCH EQU $E1AC<br>
+　CONTRL EQU $E0D0<br>
+</p>
+<p>
+セクター用のテーブルが256バイト境界をまたいでいるのがよくなかったので修正。<br>
+
+・ORG $0100<br>
+　QUDMAP RMB 64<br>
+　COMMAP RMB 64 MUST FOLLOW QUDMAP IMMEDIATELY<br>
+　SECMAP RMB 16 PACKED SECTOR (64*2 BITS) 00=., 01=*, 10=K, 11=B<br>
+</p>
+<pre style="font-size: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;">
+:
+:
+*
+* STORAGE AREAS
+*
+ ORG $0        <--- <font color="green">ORG $20 を変更</font>
+STPSFL RMB 1
+BASEX RMB 1
+BASEY RMB 1
+BASESX RMB 1
+:
+:
+SHUTLY RMB 1
+QUDMAP RMB 64
+COMMAP RMB 64 MUST FOLLOW QUDMAP IMMEDIATELY
+SECMAP RMB 16 PACKED SECTOR (64*2 BITS) 00=., 01=*, 10=K, 11=B
+STUF RMB 4 SEED FOR RANDOM FUNCTION
+*
+* PROGRAM ENTRY
+*
+ ORG $0100     <--- <font color="green">ORG $200</font> を変更
+ JMP STRTRK
+:
+:
+</pre>
+<br>
+<p>
+このページのコンテンツは研究や実験のため以外に使わないでください。<br>
+このページのコンテンツを邪悪なことに使わないでください。<br>
+このページのコンテンツは予告なく変更や削除をされます。<br>
+このページのコンテンツにあなたが関わることでおきた結果について、
+わたしは責任を負いません。<br>
+これらのことに同意されない方はこのページのコンテンツに関わらないでください。
+</p>
+<p>
+2026年12月20日　ゆみはや<br>
+</p>
+
+</body>
+</html>
+
+
+
+
